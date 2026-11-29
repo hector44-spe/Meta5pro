@@ -113,7 +113,8 @@ function TradingContent() {
   const [currency, setCurrency] = useState<string>(initialSymbol.toUpperCase());
   const [fundingAsset, setFundingAsset] = useState("USD");
   const [isAssetDropdownOpen, setIsAssetDropdownOpen] = useState(false);
-  const [amount, setAmount] = useState("0.03");
+  const [amountMode, setAmountMode] = useState<"usd" | "asset">("usd");
+  const [amount, setAmount] = useState("100");
   const [leverage, setLeverage] = useState(5);
   const [useTpSl, setUseTpSl] = useState(false);
   const [stopLoss, setStopLoss] = useState("63693.784");
@@ -197,6 +198,27 @@ function TradingContent() {
     }
     return 100.0;
   }, [prices, currency]);
+
+  // Denomination mode switcher (USD vs Traded Coin)
+  const handleModeSwitch = (newMode: "usd" | "asset") => {
+    if (newMode === amountMode) return;
+    const currentVal = parseFloat(amount) || 0;
+    const price = activeAssetPrice > 0 ? activeAssetPrice : 1;
+    if (newMode === "usd") {
+      if (currentVal > 0) {
+        setAmount((currentVal * price).toFixed(2));
+      } else {
+        setAmount("100");
+      }
+    } else {
+      if (currentVal > 0) {
+        setAmount((currentVal / price).toFixed(6));
+      } else {
+        setAmount("0.01");
+      }
+    }
+    setAmountMode(newMode);
+  };
 
   // Fetch positions
   const fetchPositions = async () => {
@@ -428,8 +450,9 @@ function TradingContent() {
       return;
     }
 
-    // If user entered quantity in coin units (e.g. 0.00234 BTC), compute notional USD
-    const notionalUsd = (parsedAmount < 1)
+    // If in asset mode, compute notional USD from active asset price
+    // If in USD mode, parsedAmount is already notional USD
+    const notionalUsd = amountMode === "asset"
       ? Number((parsedAmount * (activeAssetPrice || 1)).toFixed(2))
       : parsedAmount;
 
@@ -455,7 +478,7 @@ function TradingContent() {
       if (isUsdFunding && realBalance < requiredMargin) {
         setNotification({
           type: "error",
-          message: `Insufficient USD Cash margin ($${realBalance.toFixed(2)} USD). Required margin: $${requiredMargin.toFixed(2)} USD. Please deposit or switch your Funding Asset to one of your crypto holdings.`,
+          message: `Insufficient USD Cash margin ($${realBalance.toFixed(2)} USD available). Required margin: $${requiredMargin.toFixed(2)} USD${amountMode === "asset" ? ` (for ${parsedAmount} ${currency})` : ""}. Please adjust your trade amount or deposit funds.`,
         });
         return;
       }
@@ -481,7 +504,8 @@ function TradingContent() {
           side: orderTab === "sell" ? "SELL" : "BUY",
           symbol: currency || "BTC",
           fundingAsset,
-          amount: notionalUsd,
+          amount: amountMode === "asset" ? parsedAmount : notionalUsd,
+          amountMode,
           leverage: leverage || 5,
           duration,
           useTpSl,
@@ -1229,7 +1253,7 @@ function TradingContent() {
                 )}
               </div>
 
-              {/* Amount with Currency selector */}
+              {/* Asset to Trade */}
               <div style={{ position: "relative" }}>
                 <label
                   style={{
@@ -1240,83 +1264,50 @@ function TradingContent() {
                     fontWeight: 500,
                   }}
                 >
-                  Amount:
+                  Asset to trade:
                 </label>
                 <div
+                  onClick={() => setIsAssetDropdownOpen(!isAssetDropdownOpen)}
                   style={{
                     width: "100%",
-                    padding: "6px 8px 6px 12px",
+                    padding: "9px 12px",
                     borderRadius: "8px",
                     backgroundColor: "rgba(255, 255, 255, 0.03)",
                     border: "1px solid rgba(255, 255, 255, 0.06)",
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "space-between",
+                    color: "#fff",
+                    fontSize: "13.5px",
+                    fontWeight: 600,
                     boxSizing: "border-box",
+                    cursor: "pointer",
                   }}
                 >
-                  <input
-                    type="text"
-                    value={amount}
-                    onChange={(e) => setAmount(e.target.value)}
+                  <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                    <AssetBrandIcon symbol={currency} size={18} />
+                    <span>{currency}</span>
+                    <span style={{ fontSize: "11px", color: "rgba(255, 255, 255, 0.4)", fontWeight: 400 }}>
+                      (${activeAssetPrice > 0 ? activeAssetPrice.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 }) : "..."})
+                    </span>
+                  </div>
+                  <ChevronDown
+                    size={15}
+                    color="rgba(255, 255, 255, 0.5)"
                     style={{
-                      background: "transparent",
-                      border: "none",
-                      outline: "none",
-                      color: "#fff",
-                      fontSize: "14px",
-                      fontWeight: 600,
-                      width: "100%",
+                      transform: isAssetDropdownOpen ? "rotate(180deg)" : "rotate(0deg)",
+                      transition: "transform 0.15s",
                     }}
                   />
-                  <div
-                    onClick={() => setIsAssetDropdownOpen(!isAssetDropdownOpen)}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "6px",
-                      padding: "6px 10px",
-                      borderRadius: "6px",
-                      backgroundColor: "rgba(255, 255, 255, 0.06)",
-                      color: "#fff",
-                      fontSize: "12px",
-                      fontWeight: 600,
-                      cursor: "pointer",
-                    }}
-                  >
-                    <AssetBrandIcon symbol={currency} size={16} />
-                    <span>{currency}</span>
-                    <ChevronDown
-                      size={13}
-                      style={{
-                        transform: isAssetDropdownOpen ? "rotate(180deg)" : "rotate(0deg)",
-                        transition: "transform 0.15s",
-                      }}
-                    />
-                  </div>
                 </div>
-
-                {(() => {
-                  const parsedAmt = parseFloat(amount) || 0;
-                  if (parsedAmt <= 0) return null;
-                  const isCoinUnit = parsedAmt < 1;
-                  const notional = isCoinUnit ? parsedAmt * (activeAssetPrice || 1) : parsedAmt;
-                  const coinQty = isCoinUnit ? parsedAmt : notional / (activeAssetPrice || 1);
-                  return (
-                    <div style={{ fontSize: "11px", color: "rgba(255, 255, 255, 0.5)", marginTop: "4px", display: "flex", justifyContent: "space-between" }}>
-                      <span>Trade Value: <strong style={{ color: "#fff" }}>${notional.toFixed(2)} USD</strong></span>
-                      <span>Order Size: <strong style={{ color: "#38bdf8" }}>{coinQty.toFixed(6)} {currency}</strong></span>
-                    </div>
-                  );
-                })()}
 
                 {isAssetDropdownOpen && (
                   <div
                     style={{
                       position: "absolute",
                       top: "calc(100% + 4px)",
+                      left: 0,
                       right: 0,
-                      width: "160px",
                       backgroundColor: "#16181d",
                       border: "1px solid rgba(255, 255, 255, 0.1)",
                       borderRadius: "8px",
@@ -1341,7 +1332,7 @@ function TradingContent() {
                           padding: "8px 12px",
                           display: "flex",
                           alignItems: "center",
-                          gap: "8px",
+                          justifyContent: "space-between",
                           color: currency === a.symbol ? "#4763f0" : "#fff",
                           fontSize: "12.5px",
                           fontWeight: currency === a.symbol ? 700 : 500,
@@ -1355,12 +1346,157 @@ function TradingContent() {
                           if (currency !== a.symbol) e.currentTarget.style.backgroundColor = "transparent";
                         }}
                       >
-                        <AssetBrandIcon symbol={a.symbol} size={16} />
-                        <span>{a.symbol}</span>
+                        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                          <AssetBrandIcon symbol={a.symbol} size={16} />
+                          <span>{a.symbol}</span>
+                          <span style={{ fontSize: "11px", color: "rgba(255,255,255,0.4)" }}>{a.name}</span>
+                        </div>
+                        {currency === a.symbol && <span style={{ fontSize: "11px", color: "#4763f0" }}>Selected</span>}
                       </div>
                     ))}
                   </div>
                 )}
+              </div>
+
+              {/* Amount with Denomination Mode Toggle */}
+              <div>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
+                  <label
+                    style={{
+                      fontSize: "12px",
+                      color: "var(--color-text-secondary, rgba(255, 255, 255, 0.6))",
+                      margin: 0,
+                      fontWeight: 500,
+                    }}
+                  >
+                    Amount:
+                  </label>
+                  {/* Denomination Mode Toggle */}
+                  <div
+                    style={{
+                      display: "flex",
+                      backgroundColor: "rgba(255, 255, 255, 0.06)",
+                      borderRadius: "6px",
+                      padding: "2px",
+                    }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleModeSwitch("usd")}
+                      style={{
+                        padding: "2px 8px",
+                        fontSize: "11px",
+                        fontWeight: 600,
+                        borderRadius: "4px",
+                        border: "none",
+                        cursor: "pointer",
+                        backgroundColor: amountMode === "usd" ? "#4763f0" : "transparent",
+                        color: amountMode === "usd" ? "#fff" : "rgba(255, 255, 255, 0.6)",
+                        transition: "all 0.15s ease",
+                      }}
+                    >
+                      USD ($)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleModeSwitch("asset")}
+                      style={{
+                        padding: "2px 8px",
+                        fontSize: "11px",
+                        fontWeight: 600,
+                        borderRadius: "4px",
+                        border: "none",
+                        cursor: "pointer",
+                        backgroundColor: amountMode === "asset" ? "#4763f0" : "transparent",
+                        color: amountMode === "asset" ? "#fff" : "rgba(255, 255, 255, 0.6)",
+                        transition: "all 0.15s ease",
+                      }}
+                    >
+                      {currency}
+                    </button>
+                  </div>
+                </div>
+
+                <div
+                  style={{
+                    width: "100%",
+                    padding: "6px 12px",
+                    borderRadius: "8px",
+                    backgroundColor: "rgba(255, 255, 255, 0.03)",
+                    border: "1px solid rgba(255, 255, 255, 0.06)",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    boxSizing: "border-box",
+                  }}
+                >
+                  {amountMode === "usd" && (
+                    <span style={{ color: "rgba(255, 255, 255, 0.5)", fontWeight: 600, fontSize: "14px", marginRight: "6px" }}>
+                      $
+                    </span>
+                  )}
+                  <input
+                    type="text"
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                    placeholder={amountMode === "usd" ? "100.00" : "0.010000"}
+                    style={{
+                      background: "transparent",
+                      border: "none",
+                      outline: "none",
+                      color: "#fff",
+                      fontSize: "14px",
+                      fontWeight: 600,
+                      width: "100%",
+                    }}
+                  />
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "4px",
+                      padding: "4px 8px",
+                      borderRadius: "4px",
+                      backgroundColor: "rgba(255, 255, 255, 0.06)",
+                      color: amountMode === "usd" ? "#22c55e" : "#38bdf8",
+                      fontSize: "11px",
+                      fontWeight: 700,
+                    }}
+                  >
+                    {amountMode === "usd" ? "USD" : currency}
+                  </div>
+                </div>
+
+                {(() => {
+                  const parsedAmt = parseFloat(amount) || 0;
+                  if (parsedAmt <= 0) return null;
+                  const notional = amountMode === "asset" ? parsedAmt * (activeAssetPrice || 1) : parsedAmt;
+                  const coinQty = amountMode === "asset" ? parsedAmt : notional / (activeAssetPrice || 1);
+                  const marginUsd = notional / (leverage || 5);
+                  const isUsdFunding = fundingAsset === "USD";
+                  const holdingPrice = (holdings.find((h) => h.symbol.toUpperCase() === fundingAsset.toUpperCase())?.price ?? 0);
+                  const fundPrice = isUsdFunding ? 1 : (holdingPrice > 0 ? holdingPrice : (activeAssetPrice > 0 ? activeAssetPrice : 1));
+                  const isInsufficient = isUsdFunding ? (realBalance < marginUsd) : false;
+                  return (
+                    <div style={{ fontSize: "11px", color: "rgba(255, 255, 255, 0.5)", marginTop: "6px", display: "flex", flexDirection: "column", gap: "2px" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between" }}>
+                        <span>Trade Value: <strong style={{ color: "#fff" }}>${notional.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD</strong></span>
+                        <span>Order Size: <strong style={{ color: "#38bdf8" }}>{coinQty.toFixed(6)} {currency}</strong></span>
+                      </div>
+                      <div style={{ display: "flex", justifyContent: "space-between" }}>
+                        <span>Required Margin: <strong style={{ color: isInsufficient ? "#ef4444" : "#f59e0b" }}>${marginUsd.toFixed(2)} USD</strong></span>
+                        {!isUsdFunding && (
+                          <span>In {fundingAsset}: <strong style={{ color: "#f59e0b" }}>{(marginUsd / fundPrice).toFixed(6)} {fundingAsset}</strong></span>
+                        )}
+                      </div>
+                      {accountType === "real" && isInsufficient && (
+                        <div style={{ color: "#ef4444", fontSize: "10.5px", marginTop: "2px" }}>
+                          ⚠️ Insufficient USD cash balance (${realBalance.toFixed(2)} available)
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
 
               {/* Funding Asset Selector with Live Balances */}
@@ -1429,7 +1565,7 @@ function TradingContent() {
                   <span style={{ fontWeight: 600, color: "#38bdf8" }}>
                     {(() => {
                       const rawAmt = parseFloat(amount) || 0;
-                      const notional = (rawAmt < 1 && activeAssetPrice > 100) ? rawAmt * activeAssetPrice : rawAmt;
+                      const notional = amountMode === "asset" ? rawAmt * (activeAssetPrice || 1) : rawAmt;
                       const marginUsd = notional / (leverage || 5);
                       if (fundingAsset === "USD") {
                         return `$${marginUsd.toFixed(2)} USD`;
@@ -1976,6 +2112,9 @@ function TradingContent() {
                                   </td>
                                   <td style={{ padding: "12px 14px", color: "rgba(255, 255, 255, 0.85)", whiteSpace: "nowrap" }}>
                                     <div>${pos.amount.toFixed(2)} (${posMargin.toFixed(2)})</div>
+                                    <div style={{ fontSize: "10.5px", color: "rgba(255, 255, 255, 0.45)" }}>
+                                      ≈ {(pos.amount / (pos.entryPrice || 1)).toFixed(6)} {pos.symbol}
+                                    </div>
                                     {pos.fundingAsset && pos.fundingAsset !== "USD" && (
                                       <div style={{ fontSize: "10px", color: "#38bdf8", fontWeight: 600 }}>
                                         Funded in {pos.fundingAsset}

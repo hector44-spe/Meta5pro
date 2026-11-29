@@ -2775,7 +2775,15 @@ export default function DashboardPage() {
                                     </span>
                                   </td>
                                   <td style={{ padding: "12px 14px", color: "rgba(255, 255, 255, 0.85)", whiteSpace: "nowrap" }}>
-                                    ${pos.amount.toFixed(2)} (${posMargin.toFixed(2)})
+                                    <div>${pos.amount.toFixed(2)} (${posMargin.toFixed(2)})</div>
+                                    <div style={{ fontSize: "10.5px", color: "rgba(255, 255, 255, 0.45)" }}>
+                                      ≈ {(pos.amount / (pos.entryPrice || 1)).toFixed(6)} {pos.symbol}
+                                    </div>
+                                    {(pos as any).fundingAsset && (pos as any).fundingAsset !== "USD" && (
+                                      <div style={{ fontSize: "10px", color: "#38bdf8", fontWeight: 600 }}>
+                                        Funded in {(pos as any).fundingAsset}
+                                      </div>
+                                    )}
                                   </td>
                                   <td style={{ padding: "12px 14px", color: "rgba(255, 255, 255, 0.85)", whiteSpace: "nowrap" }}>
                                     ${pos.entryPrice.toLocaleString("en-US", { minimumFractionDigits: 2 })}
