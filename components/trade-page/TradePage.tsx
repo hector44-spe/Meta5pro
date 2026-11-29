@@ -11,6 +11,7 @@ import {
   TrendingUp,
   ArrowUpDown,
   Snowflake,
+  AlertCircle,
 } from "lucide-react";
 import { useDashboard } from "@/components/DashboardShell";
 import { usePrices } from "@/lib/usePrices";
@@ -123,9 +124,14 @@ function TradingContent() {
 
   const fundingOptions = useMemo(() => {
     const withBalance = holdings.filter((h) => h.units > 0).map((h) => h.symbol.toUpperCase());
-    const majorCoins = ["USD", "BTC", "ETH", "USDT", "SOL", "BNB", "XRP"];
-    return Array.from(new Set([...majorCoins, ...withBalance]));
+    return Array.from(new Set(["USD", ...withBalance]));
   }, [holdings]);
+
+  const isCryptoType = tradeType === "Crypto";
+  const userOwnsAsset = useMemo(() => {
+    if (!isCryptoType || currency === "USD") return true;
+    return holdings.some((h) => h.symbol.toUpperCase() === currency.toUpperCase() && h.units > 0);
+  }, [isCryptoType, currency, holdings]);
 
   // Convert state matching Image 2
   const [convertFromSymbol, setConvertFromSymbol] = useState("USD");
@@ -414,10 +420,26 @@ function TradingContent() {
       return;
     }
 
-    // If user entered quantity in coin units (e.g. 0.00234 BTC when BTC is $59k), compute notional USD
-    const notionalUsd = (parsedAmount < 1 && activeAssetPrice > 100)
-      ? Number((parsedAmount * activeAssetPrice).toFixed(2))
+    if (!userOwnsAsset) {
+      setNotification({
+        type: "error",
+        message: `You cannot trade ${currency} because you do not hold any ${currency} in your account. You can only trade crypto assets available in your portfolio.`,
+      });
+      return;
+    }
+
+    // If user entered quantity in coin units (e.g. 0.00234 BTC), compute notional USD
+    const notionalUsd = (parsedAmount < 1)
+      ? Number((parsedAmount * (activeAssetPrice || 1)).toFixed(2))
       : parsedAmount;
+
+    if (notionalUsd < 1.0) {
+      setNotification({
+        type: "error",
+        message: `Minimum trade size is $1.00 USD (current size: ~$${notionalUsd.toFixed(4)} USD).`,
+      });
+      return;
+    }
 
     const requiredMargin = notionalUsd / (leverage || 5);
     const isUsdFunding = fundingAsset === "USD";
@@ -1277,8 +1299,8 @@ function TradingContent() {
                 {(() => {
                   const parsedAmt = parseFloat(amount) || 0;
                   if (parsedAmt <= 0) return null;
-                  const isCoinUnit = parsedAmt < 1 && activeAssetPrice > 100;
-                  const notional = isCoinUnit ? parsedAmt * activeAssetPrice : parsedAmt;
+                  const isCoinUnit = parsedAmt < 1;
+                  const notional = isCoinUnit ? parsedAmt * (activeAssetPrice || 1) : parsedAmt;
                   const coinQty = isCoinUnit ? parsedAmt : notional / (activeAssetPrice || 1);
                   return (
                     <div style={{ fontSize: "11px", color: "rgba(255, 255, 255, 0.5)", marginTop: "4px", display: "flex", justifyContent: "space-between" }}>
@@ -1310,6 +1332,10 @@ function TradingContent() {
                         onClick={() => {
                           setCurrency(a.symbol);
                           setIsAssetDropdownOpen(false);
+                          const targetFund = holdings.some((h) => h.symbol.toUpperCase() === a.symbol.toUpperCase() && h.units > 0)
+                            ? a.symbol.toUpperCase()
+                            : "USD";
+                          setFundingAsset(targetFund);
                         }}
                         style={{
                           padding: "8px 12px",
@@ -1690,30 +1716,64 @@ function TradingContent() {
                 )}
               </div>
 
+              {/* Asset Not Owned Warning */}
+              {!userOwnsAsset && (
+                <div
+                  style={{
+                    padding: "9px 12px",
+                    backgroundColor: "rgba(248, 73, 96, 0.12)",
+                    border: "1px solid rgba(248, 73, 96, 0.3)",
+                    borderRadius: "8px",
+                    color: "#f84960",
+                    fontSize: "11.5px",
+                    fontWeight: 500,
+                    margin: "8px 0 2px",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "8px",
+                  }}
+                >
+                  <AlertCircle size={15} style={{ flexShrink: 0 }} />
+                  <span>
+                    You do not own any <strong>{currency}</strong>. Only crypto assets in your portfolio can be traded.
+                  </span>
+                </div>
+              )}
+
               {/* Action Button (Sell or Buy) */}
               <button
                 onClick={handleTradeAction}
-                disabled={orderExecuting || isFrozen}
+                disabled={orderExecuting || isFrozen || !userOwnsAsset}
                 style={{
                   width: "100%",
                   padding: "13px",
                   borderRadius: "8px",
                   backgroundColor: isFrozen
                     ? "rgba(255, 255, 255, 0.12)"
-                    : orderTab === "sell"
-                      ? "#f84960"
-                      : "#01b28b",
-                  color: "#ffffff",
-                  border: "none",
+                    : !userOwnsAsset
+                      ? "rgba(255, 255, 255, 0.08)"
+                      : orderTab === "sell"
+                        ? "#f84960"
+                        : "#01b28b",
+                  color: !userOwnsAsset ? "rgba(255, 255, 255, 0.4)" : "#ffffff",
+                  border: !userOwnsAsset ? "1px solid rgba(255, 255, 255, 0.12)" : "none",
                   fontSize: "14px",
                   fontWeight: 600,
-                  cursor: isFrozen ? "not-allowed" : "pointer",
+                  cursor: isFrozen || !userOwnsAsset ? "not-allowed" : "pointer",
                   transition: "all 0.15s ease",
-                  opacity: orderExecuting || isFrozen ? 0.7 : 1,
+                  opacity: orderExecuting || isFrozen || !userOwnsAsset ? 0.7 : 1,
                   marginTop: "6px",
                 }}
               >
-                {isFrozen ? "Account Frozen (Trading Restricted)" : orderExecuting ? "Executing..." : orderTab === "sell" ? "Sell" : "Buy"}
+                {isFrozen
+                  ? "Account Frozen (Trading Restricted)"
+                  : !userOwnsAsset
+                    ? `Acquire ${currency} to trade`
+                    : orderExecuting
+                      ? "Executing..."
+                      : orderTab === "sell"
+                        ? "Sell"
+                        : "Buy"}
               </button>
             </>
           )}

@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { atomic, debitMain, debitAsset, insertTransaction, money, InsufficientFundsError } from "@/lib/ledger";
 import { getVerifiedPrice } from "@/lib/prices";
@@ -56,6 +57,49 @@ export async function POST(req: Request) {
     const { side, symbol, fundingAsset: rawFundingAsset, amount: rawAmount, amountMode, leverage, duration } = parsed.data;
     const fundingAsset = (rawFundingAsset || "USD").toUpperCase();
     const isUsdFunding = fundingAsset === "USD";
+    const rawSym = symbol.toUpperCase().replace(/\/USDT$|\/USD$|USDT$|USD$/, "").trim();
+
+    // 1. Ownership Guard: Ensure the user actually owns / holds the crypto asset they are trading
+    if (rawSym !== "USD") {
+      const [userAsset, userDeposit] = await Promise.all([
+        prisma.assetBalance.findFirst({
+          where: { userId: session.userId, symbol: rawSym, amount: { gt: 0 } },
+        }),
+        prisma.transaction.findFirst({
+          where: { userId: session.userId, assetSymbol: rawSym, type: "DEPOSIT", status: "APPROVED" },
+        }),
+      ]);
+
+      if (!userAsset && !userDeposit) {
+        return NextResponse.json(
+          {
+            error: `You cannot trade ${rawSym} because you do not hold any ${rawSym} in your account. You can only trade crypto assets available in your portfolio.`,
+          },
+          { status: 403 },
+        );
+      }
+    }
+
+    // 2. Funding Guard: If funding with an asset, ensure user actually holds that funding asset
+    if (!isUsdFunding) {
+      const [fundAsset, fundDeposit] = await Promise.all([
+        prisma.assetBalance.findFirst({
+          where: { userId: session.userId, symbol: fundingAsset, amount: { gt: 0 } },
+        }),
+        prisma.transaction.findFirst({
+          where: { userId: session.userId, assetSymbol: fundingAsset, type: "DEPOSIT", status: "APPROVED" },
+        }),
+      ]);
+
+      if (!fundAsset && !fundDeposit) {
+        return NextResponse.json(
+          {
+            error: `You cannot fund trades with ${fundingAsset} because you do not hold any ${fundingAsset} in your account.`,
+          },
+          { status: 403 },
+        );
+      }
+    }
 
     // Get live price of the traded symbol
     const fillPrice = await getVerifiedPrice(symbol);
@@ -67,12 +111,22 @@ export async function POST(req: Request) {
     let notionalAmountUsd: number;
     let filledQuantity: string;
 
-    if (amountMode === "asset" || (!amountMode && rawAmount < 1 && fillPrice > 100)) {
+    if (amountMode === "asset" || (!amountMode && rawAmount < 1)) {
       notionalAmountUsd = money(rawAmount * fillPrice);
       filledQuantity = rawAmount.toFixed(6);
     } else {
       notionalAmountUsd = money(rawAmount);
       filledQuantity = (notionalAmountUsd / fillPrice).toFixed(6);
+    }
+
+    // 3. Minimum Order Size Guard: Disallow $0.00 trades
+    if (notionalAmountUsd < 1.0) {
+      return NextResponse.json(
+        {
+          error: `Trade amount is too small. Minimum trade size is $1.00 USD (current size: ~$${notionalAmountUsd.toFixed(4)} USD).`,
+        },
+        { status: 400 },
+      );
     }
 
     const durationMs = parseDurationMs(duration);
