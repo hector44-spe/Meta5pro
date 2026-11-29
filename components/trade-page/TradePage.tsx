@@ -414,7 +414,12 @@ function TradingContent() {
       return;
     }
 
-    const requiredMargin = parsedAmount / (leverage || 5);
+    // If user entered quantity in coin units (e.g. 0.00234 BTC when BTC is $59k), compute notional USD
+    const notionalUsd = (parsedAmount < 1 && activeAssetPrice > 100)
+      ? Number((parsedAmount * activeAssetPrice).toFixed(2))
+      : parsedAmount;
+
+    const requiredMargin = notionalUsd / (leverage || 5);
     const isUsdFunding = fundingAsset === "USD";
     const selectedHolding = holdings.find((h) => h.symbol.toUpperCase() === fundingAsset.toUpperCase());
     const fundingAssetPrice = isUsdFunding
@@ -454,12 +459,12 @@ function TradingContent() {
           side: orderTab === "sell" ? "SELL" : "BUY",
           symbol: currency || "BTC",
           fundingAsset,
-          amount: parsedAmount,
+          amount: notionalUsd,
           leverage: leverage || 5,
           duration,
           useTpSl,
-          stopLoss: useTpSl ? stopLoss : null,
-          takeProfit: useTpSl ? takeProfit : null,
+          stopLoss: useTpSl && stopLoss ? String(stopLoss) : null,
+          takeProfit: useTpSl && takeProfit ? String(takeProfit) : null,
         }),
       });
       const data = await res.json();
@@ -1269,6 +1274,20 @@ function TradingContent() {
                   </div>
                 </div>
 
+                {(() => {
+                  const parsedAmt = parseFloat(amount) || 0;
+                  if (parsedAmt <= 0) return null;
+                  const isCoinUnit = parsedAmt < 1 && activeAssetPrice > 100;
+                  const notional = isCoinUnit ? parsedAmt * activeAssetPrice : parsedAmt;
+                  const coinQty = isCoinUnit ? parsedAmt : notional / (activeAssetPrice || 1);
+                  return (
+                    <div style={{ fontSize: "11px", color: "rgba(255, 255, 255, 0.5)", marginTop: "4px", display: "flex", justifyContent: "space-between" }}>
+                      <span>Trade Value: <strong style={{ color: "#fff" }}>${notional.toFixed(2)} USD</strong></span>
+                      <span>Order Size: <strong style={{ color: "#38bdf8" }}>{coinQty.toFixed(6)} {currency}</strong></span>
+                    </div>
+                  );
+                })()}
+
                 {isAssetDropdownOpen && (
                   <div
                     style={{
@@ -1382,16 +1401,18 @@ function TradingContent() {
                 >
                   <span>Required Margin ({leverage}x):</span>
                   <span style={{ fontWeight: 600, color: "#38bdf8" }}>
-                    {fundingAsset === "USD" ? (
-                      `$${((parseFloat(amount) || 0) / (leverage || 5)).toFixed(2)} USD`
-                    ) : (
-                      `${(
-                        ((parseFloat(amount) || 0) / (leverage || 5)) /
-                        ((holdings.find((h) => h.symbol.toUpperCase() === fundingAsset.toUpperCase())?.price ?? 0) > 0
-                          ? holdings.find((h) => h.symbol.toUpperCase() === fundingAsset.toUpperCase())!.price!
-                          : activeAssetPrice > 0 ? activeAssetPrice : 1)
-                      ).toFixed(6)} ${fundingAsset} (~$${((parseFloat(amount) || 0) / (leverage || 5)).toFixed(2)})`
-                    )}
+                    {(() => {
+                      const rawAmt = parseFloat(amount) || 0;
+                      const notional = (rawAmt < 1 && activeAssetPrice > 100) ? rawAmt * activeAssetPrice : rawAmt;
+                      const marginUsd = notional / (leverage || 5);
+                      if (fundingAsset === "USD") {
+                        return `$${marginUsd.toFixed(2)} USD`;
+                      }
+                      const hPrice = (holdings.find((h) => h.symbol.toUpperCase() === fundingAsset.toUpperCase())?.price ?? 0);
+                      const fPrice = hPrice > 0 ? hPrice : (activeAssetPrice > 0 ? activeAssetPrice : 1);
+                      const assetMargin = marginUsd / fPrice;
+                      return `${assetMargin.toFixed(6)} ${fundingAsset} (~$${marginUsd.toFixed(2)})`;
+                    })()}
                   </span>
                 </div>
 

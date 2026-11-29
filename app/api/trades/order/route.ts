@@ -25,10 +25,11 @@ const orderSchema = z.object({
   symbol: z.string().default("BTC"),
   fundingAsset: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{2,10}$/).default("USD"),
   amount: z.number().positive("Trade amount must be positive"),
+  amountMode: z.enum(["usd", "asset"]).optional(),
   leverage: z.number().int().min(1).max(100).default(5),
   duration: z.string().optional().default("2 minutes"),
-  stopLoss: z.string().optional(),
-  takeProfit: z.string().optional(),
+  stopLoss: z.string().nullish(),
+  takeProfit: z.string().nullish(),
 });
 
 export async function POST(req: Request) {
@@ -52,22 +53,33 @@ export async function POST(req: Request) {
       );
     }
 
-    const { side, symbol, fundingAsset: rawFundingAsset, amount, leverage, duration } = parsed.data;
+    const { side, symbol, fundingAsset: rawFundingAsset, amount: rawAmount, amountMode, leverage, duration } = parsed.data;
     const fundingAsset = (rawFundingAsset || "USD").toUpperCase();
     const isUsdFunding = fundingAsset === "USD";
-
-    const durationMs = parseDurationMs(duration);
-    const closeAt = new Date(Date.now() + durationMs).toISOString();
-
-    // Required margin in USD
-    const requiredMarginUsd = money(amount / leverage);
 
     // Get live price of the traded symbol
     const fillPrice = await getVerifiedPrice(symbol);
     if (!fillPrice) {
       return NextResponse.json({ error: `No live price for ${symbol}. Try again shortly.` }, { status: 503 });
     }
-    const filledQuantity = (amount / fillPrice).toFixed(6);
+
+    // Determine notional trade amount in USD vs filled asset quantity
+    let notionalAmountUsd: number;
+    let filledQuantity: string;
+
+    if (amountMode === "asset" || (!amountMode && rawAmount < 1 && fillPrice > 100)) {
+      notionalAmountUsd = money(rawAmount * fillPrice);
+      filledQuantity = rawAmount.toFixed(6);
+    } else {
+      notionalAmountUsd = money(rawAmount);
+      filledQuantity = (notionalAmountUsd / fillPrice).toFixed(6);
+    }
+
+    const durationMs = parseDurationMs(duration);
+    const closeAt = new Date(Date.now() + durationMs).toISOString();
+
+    // Required margin in USD
+    const requiredMarginUsd = money(notionalAmountUsd / leverage);
 
     // Get live price of funding asset (if not USD)
     let fundingAssetPrice = 1;
@@ -113,7 +125,7 @@ export async function POST(req: Request) {
             symbol,
             fundingAsset,
             type: side,
-            amount,
+            amount: notionalAmountUsd,
             entryPrice: fillPrice,
             leverage,
           },
@@ -124,7 +136,7 @@ export async function POST(req: Request) {
         const tx = await insertTransaction(t, {
           userId: session.userId,
           type: `TRADE_${side}`,
-          amount,
+          amount: notionalAmountUsd,
           currency: symbol,
           assetSymbol: isUsdFunding ? rawSym : fundingAsset,
           assetAmount: isUsdFunding ? Number(filledQuantity) : requiredAssetUnits,
@@ -151,7 +163,7 @@ export async function POST(req: Request) {
         session.userId,
         "trade",
         `${side === "BUY" ? "Buy" : side === "SELL" ? "Sell" : "Convert"} order filled`,
-        `${fmtUsd(amount)} of ${symbol} at ${fmtUsd(fillPrice)} with ${leverage}x leverage. Margin held: ${marginDesc}. Duration: ${duration}.`,
+        `${fmtUsd(notionalAmountUsd)} (${filledQuantity} ${symbol}) at ${fmtUsd(fillPrice)} with ${leverage}x leverage. Margin held: ${marginDesc}. Duration: ${duration}.`,
       );
 
       return NextResponse.json({
@@ -161,7 +173,7 @@ export async function POST(req: Request) {
           side,
           symbol,
           fundingAsset,
-          notionalAmount: amount,
+          notionalAmount: notionalAmountUsd,
           leverage,
           requiredMargin: requiredMarginUsd,
           requiredAssetUnits: isUsdFunding ? null : requiredAssetUnits,
@@ -175,7 +187,7 @@ export async function POST(req: Request) {
         },
         newBalance,
         fundingAsset,
-        message: `${side} order for $${amount} ${symbol} executed at $${fillPrice}. Margin locked: ${marginDesc}`,
+        message: `${side} order for ${filledQuantity} ${symbol} ($${notionalAmountUsd.toFixed(2)}) executed at $${fillPrice}. Margin locked: ${marginDesc}`,
       });
     } catch (e) {
       if (e instanceof InsufficientFundsError) {
