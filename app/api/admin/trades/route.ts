@@ -7,7 +7,7 @@ import { getSession, clientIp } from "@/lib/auth";
 import { closePositionAndSettle } from "@/lib/trade-settlement";
 import { getTradeConfig, setTradeConfig, deleteTradeConfig } from "@/lib/trade-config";
 import { adminTradeActionSchema } from "@/lib/schemas";
-import { atomic, debitMain, insertTransaction, money, InsufficientFundsError, audit } from "@/lib/ledger";
+import { atomic, debitMain, debitAsset, insertTransaction, money, InsufficientFundsError, audit } from "@/lib/ledger";
 import { getVerifiedPrice } from "@/lib/prices";
 import { getCatalogExperts } from "@/lib/relational-catalogs";
 
@@ -278,23 +278,48 @@ export async function POST(req: Request) {
     }
 
     if (action === "create") {
-      const { userId, symbol, fundingAsset, type, amount, leverage, status, pnl } = body;
+      const { userId, symbol, fundingAsset: rawFundingAsset, type, amount, leverage, status, pnl } = body;
+      const fundingAsset = (rawFundingAsset || "USD").toUpperCase();
+      const isUsdFunding = fundingAsset === "USD";
       const livePrice = await getVerifiedPrice(symbol);
       if (!livePrice) return NextResponse.json({ error: "A recent verified market price is unavailable" }, { status: 503 });
       const requiredMargin = money(amount / leverage);
+
+      let fundingAssetPrice = 1;
+      let requiredAssetUnits = requiredMargin;
+      if (!isUsdFunding) {
+        if (fundingAsset === "USDT" || fundingAsset === "USDC") {
+          fundingAssetPrice = 1;
+        } else {
+          const p = await getVerifiedPrice(fundingAsset);
+          fundingAssetPrice = p && p > 0 ? p : 1;
+        }
+        requiredAssetUnits = Number((requiredMargin / fundingAssetPrice).toFixed(8));
+      }
+
       const created = await atomic(async (tx) => {
-        await debitMain(tx, userId, requiredMargin, {
-          referenceType: "ADMIN_TRADE_CREATE",
-          counterAccount: "PLATFORM:TRADE_MARGIN",
-        });
+        if (isUsdFunding) {
+          await debitMain(tx, userId, requiredMargin, {
+            referenceType: "ADMIN_TRADE_CREATE",
+            counterAccount: "PLATFORM:TRADE_MARGIN",
+          });
+        } else {
+          await debitAsset(tx, userId, fundingAsset, requiredAssetUnits, {
+            referenceType: "ADMIN_TRADE_CREATE",
+            counterAccount: "PLATFORM:TRADE_MARGIN",
+            usdValue: requiredMargin,
+          });
+        }
         const position = await tx.position.create({
-          data: { userId, symbol, fundingAsset: fundingAsset || symbol, type, amount, entryPrice: livePrice, leverage, status, pnl: pnl || 0 },
+          data: { userId, symbol, fundingAsset, type, amount, entryPrice: livePrice, leverage, status, pnl: pnl || 0 },
         });
         await insertTransaction(tx, {
           userId,
           type: `TRADE_${type}`,
           amount,
           currency: symbol,
+          assetSymbol: isUsdFunding ? null : fundingAsset,
+          assetAmount: isUsdFunding ? null : requiredAssetUnits,
           status: "APPROVED",
           txHash: `ADMIN_ORD_${position.id.slice(0, 8).toUpperCase()}`,
         });
@@ -303,7 +328,7 @@ export async function POST(req: Request) {
           session.userId,
           "ADMIN_TRADE_CREATED",
           clientIp(req),
-          `Admin ${session.email} opened ${type} position of $${amount} on ${symbol} (margin $${requiredMargin})`,
+          `Admin ${session.email} opened ${type} position of $${amount} on ${symbol} (margin $${requiredMargin}${!isUsdFunding ? ` funded with ${requiredAssetUnits} ${fundingAsset}` : ""})`,
           userId,
         );
         return position;

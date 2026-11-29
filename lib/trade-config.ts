@@ -8,6 +8,8 @@ export interface TradeConfig {
   source?: "DIRECT" | "COPY_TRADING";
   copyExpertId?: string;
   copyExpertName?: string;
+  fundingAssetUnits?: number;
+  entryFundingAssetPrice?: number;
 }
 
 const META_PREFIX = "trade_meta_";

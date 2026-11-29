@@ -24,6 +24,7 @@ import "@/styles/dashboard.css";
 interface Position {
   id: string;
   symbol: string;
+  fundingAsset?: string;
   side: "BUY" | "SELL";
   amount: number;
   entryPrice: number;
@@ -120,11 +121,11 @@ function TradingContent() {
   const [isDurationDropdownOpen, setIsDurationDropdownOpen] = useState(false);
   const [chartHidden, setChartHidden] = useState(false);
 
-  const fundingOptions = useMemo(
-    () => ["USD", ...holdings.filter((holding) => holding.units > 0).map((holding) => holding.symbol)]
-      .filter((symbol, index, all) => all.indexOf(symbol) === index),
-    [holdings],
-  );
+  const fundingOptions = useMemo(() => {
+    const withBalance = holdings.filter((h) => h.units > 0).map((h) => h.symbol.toUpperCase());
+    const majorCoins = ["USD", "BTC", "ETH", "USDT", "SOL", "BNB", "XRP"];
+    return Array.from(new Set([...majorCoins, ...withBalance]));
+  }, [holdings]);
 
   // Convert state matching Image 2
   const [convertFromSymbol, setConvertFromSymbol] = useState("USD");
@@ -414,21 +415,33 @@ function TradingContent() {
     }
 
     const requiredMargin = parsedAmount / (leverage || 5);
-    if (accountType === "real" && realBalance < requiredMargin) {
-      if ((holdingsSummary?.totalUsd ?? 0) >= requiredMargin) {
-        setOrderTab("convert");
+    const isUsdFunding = fundingAsset === "USD";
+    const selectedHolding = holdings.find((h) => h.symbol.toUpperCase() === fundingAsset.toUpperCase());
+    const fundingAssetPrice = isUsdFunding
+      ? 1
+      : (selectedHolding?.price && selectedHolding.price > 0
+          ? selectedHolding.price
+          : (activeAssetPrice > 0 ? activeAssetPrice : 1));
+    const requiredAssetUnits = isUsdFunding ? requiredMargin : requiredMargin / fundingAssetPrice;
+
+    if (accountType === "real") {
+      if (isUsdFunding && realBalance < requiredMargin) {
         setNotification({
           type: "error",
-          message: `Insufficient USD Cash margin ($${realBalance.toFixed(2)} USD). You have $${(holdingsSummary?.totalUsd ?? 0).toFixed(2)} in crypto holdings. Switched to Convert tab to exchange crypto to cash for trading.`,
+          message: `Insufficient USD Cash margin ($${realBalance.toFixed(2)} USD). Required margin: $${requiredMargin.toFixed(2)} USD. Please deposit or switch your Funding Asset to one of your crypto holdings.`,
         });
         return;
       }
-      openModal("deposit");
-      setNotification({
-        type: "error",
-        message: `Insufficient real balance for this order. Required margin: $${requiredMargin.toFixed(2)} USD, available cash: $${realBalance.toFixed(2)} USD. Please deposit.`,
-      });
-      return;
+      if (!isUsdFunding) {
+        const availableUnits = selectedHolding?.units ?? 0;
+        if (availableUnits < requiredAssetUnits) {
+          setNotification({
+            type: "error",
+            message: `Insufficient ${fundingAsset} balance for this trade. Required margin: ${requiredAssetUnits.toFixed(6)} ${fundingAsset} (~$${requiredMargin.toFixed(2)} USD), available: ${availableUnits.toFixed(6)} ${fundingAsset}.`,
+          });
+          return;
+        }
+      }
     }
 
     setOrderExecuting(true);
@@ -1305,13 +1318,13 @@ function TradingContent() {
                 )}
               </div>
 
-              {/* Dynamic Balance & Current Asset Price (Matching Image 1) */}
+              {/* Funding Asset Selector with Live Balances */}
               <div>
                 <label
                   htmlFor="trade-funding-asset"
                   style={{ fontSize: "12px", color: "var(--color-text-secondary, rgba(255, 255, 255, 0.6))", marginBottom: 6, display: "block", fontWeight: 500 }}
                 >
-                  Funding asset / result display:
+                  Funding asset / margin currency:
                 </label>
                 <select
                   id="trade-funding-asset"
@@ -1319,17 +1332,25 @@ function TradingContent() {
                   onChange={(event) => setFundingAsset(event.target.value)}
                   style={{ width: "100%", minHeight: 42, padding: "9px 36px 9px 12px", borderRadius: 8, border: "1px solid rgba(255,255,255,.08)", backgroundColor: "rgba(255,255,255,.03)", color: "#fff" }}
                 >
-                  {fundingOptions.map((symbol) => (
-                    <option key={symbol} value={symbol}>{symbol}</option>
-                  ))}
+                  {fundingOptions.map((symbol) => {
+                    const h = holdings.find((item) => item.symbol.toUpperCase() === symbol.toUpperCase());
+                    const balLabel = symbol === "USD"
+                      ? `$${(accountType === "real" ? realBalance : demoBalance).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD`
+                      : `${(h?.units ?? 0).toLocaleString(undefined, { maximumFractionDigits: 6 })} ${symbol}`;
+                    return (
+                      <option key={symbol} value={symbol}>
+                        {symbol} — Balance: {balLabel}
+                      </option>
+                    );
+                  })}
                 </select>
-                <div style={{ fontSize: "10.5px", color: "rgba(255,255,255,.45)", marginTop: 5, lineHeight: 1.4 }}>
-                  The final profit or loss will appear under this asset on your dashboard.
+                <div style={{ fontSize: "10.5px", color: "rgba(255,255,255,.55)", marginTop: 5, lineHeight: 1.4 }}>
+                  Trades will be funded with <strong>{fundingAsset}</strong>. Required margin and final profits/returns settle directly into your <strong>{fundingAsset}</strong> balance.
                 </div>
               </div>
 
-              {/* Dynamic Balance & Current Asset Price (Matching Image 1) */}
-              <div style={{ display: "flex", flexDirection: "column", gap: "6px", margin: "2px 0" }}>
+              {/* Dynamic Balance, Required Margin & Current Asset Price */}
+              <div style={{ display: "flex", flexDirection: "column", gap: "6px", margin: "4px 0" }}>
                 <div
                   style={{
                     display: "flex",
@@ -1338,18 +1359,42 @@ function TradingContent() {
                     color: "var(--color-text-secondary, rgba(255, 255, 255, 0.6))",
                   }}
                 >
-                  <span>{orderTab === "sell" ? `Current ${currency} balance:` : "Current USD balance:"}</span>
+                  <span>{fundingAsset === "USD" ? "Available USD Balance:" : `Available ${fundingAsset} Balance:`}</span>
                   <span style={{ fontWeight: 600, color: "#fff" }}>
-                    {orderTab === "sell"
-                      ? `${(holdings.find((h) => h.symbol.toUpperCase() === (currency || "").toUpperCase())?.units ?? 0)} ${currency}`
-                      : `$${currentBalance.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD`}
-                    {accountType === "real" && (holdingsSummary?.totalUsd ?? 0) > 0 && (
-                      <span style={{ color: "#3861fb", fontSize: "11px", marginLeft: "6px" }} title="Crypto asset portfolio value">
-                        (Portfolio: ${(holdingsSummary?.totalUsd ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })})
-                      </span>
+                    {fundingAsset === "USD"
+                      ? `$${currentBalance.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD`
+                      : `${(holdings.find((h) => h.symbol.toUpperCase() === fundingAsset.toUpperCase())?.units ?? 0).toLocaleString(undefined, { maximumFractionDigits: 8 })} ${fundingAsset}${
+                          (holdings.find((h) => h.symbol.toUpperCase() === fundingAsset.toUpperCase())?.usd ?? 0) > 0
+                            ? ` (~$${(holdings.find((h) => h.symbol.toUpperCase() === fundingAsset.toUpperCase())?.usd ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })})`
+                            : ""
+                        }`}
+                  </span>
+                </div>
+
+                {/* Real-time required margin calculation in both Asset and USD units */}
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    fontSize: "11.5px",
+                    color: "var(--color-text-secondary, rgba(255, 255, 255, 0.6))",
+                  }}
+                >
+                  <span>Required Margin ({leverage}x):</span>
+                  <span style={{ fontWeight: 600, color: "#38bdf8" }}>
+                    {fundingAsset === "USD" ? (
+                      `$${((parseFloat(amount) || 0) / (leverage || 5)).toFixed(2)} USD`
+                    ) : (
+                      `${(
+                        ((parseFloat(amount) || 0) / (leverage || 5)) /
+                        ((holdings.find((h) => h.symbol.toUpperCase() === fundingAsset.toUpperCase())?.price ?? 0) > 0
+                          ? holdings.find((h) => h.symbol.toUpperCase() === fundingAsset.toUpperCase())!.price!
+                          : activeAssetPrice > 0 ? activeAssetPrice : 1)
+                      ).toFixed(6)} ${fundingAsset} (~$${((parseFloat(amount) || 0) / (leverage || 5)).toFixed(2)})`
                     )}
                   </span>
                 </div>
+
                 <div
                   style={{
                     display: "flex",
@@ -1849,7 +1894,12 @@ function TradingContent() {
                                     </span>
                                   </td>
                                   <td style={{ padding: "12px 14px", color: "rgba(255, 255, 255, 0.85)", whiteSpace: "nowrap" }}>
-                                    ${pos.amount.toFixed(2)} (${posMargin.toFixed(2)})
+                                    <div>${pos.amount.toFixed(2)} (${posMargin.toFixed(2)})</div>
+                                    {pos.fundingAsset && pos.fundingAsset !== "USD" && (
+                                      <div style={{ fontSize: "10px", color: "#38bdf8", fontWeight: 600 }}>
+                                        Funded in {pos.fundingAsset}
+                                      </div>
+                                    )}
                                   </td>
                                   <td style={{ padding: "12px 14px", color: "rgba(255, 255, 255, 0.85)", whiteSpace: "nowrap" }}>
                                     ${pos.entryPrice.toLocaleString("en-US", { minimumFractionDigits: 2 })}
@@ -1990,13 +2040,23 @@ function TradingContent() {
                                     </span>
                                   </td>
                                   <td style={{ padding: "12px 14px", color: "rgba(255, 255, 255, 0.85)" }}>
-                                    ${pos.amount.toFixed(2)}
+                                    <div>${pos.amount.toFixed(2)}</div>
+                                    {pos.fundingAsset && pos.fundingAsset !== "USD" && (
+                                      <div style={{ fontSize: "10px", color: "#38bdf8", fontWeight: 600 }}>
+                                        Funded in {pos.fundingAsset}
+                                      </div>
+                                    )}
                                   </td>
                                   <td style={{ padding: "12px 14px", color: "rgba(255, 255, 255, 0.85)" }}>
                                     ${pos.entryPrice.toLocaleString("en-US", { minimumFractionDigits: 2 })}
                                   </td>
                                   <td style={{ padding: "12px 14px", fontWeight: 600, color: isProfitable ? "#01b28b" : "#f84960" }}>
-                                    {isProfitable ? "+" : ""}${pnl.toFixed(2)}
+                                    <div>{isProfitable ? "+" : ""}${pnl.toFixed(2)}</div>
+                                    {pos.fundingAsset && pos.fundingAsset !== "USD" && (
+                                      <div style={{ fontSize: "10px", color: "rgba(255, 255, 255, 0.5)", fontWeight: 500 }}>
+                                        {pos.fundingAsset} return
+                                      </div>
+                                    )}
                                   </td>
                                   <td style={{ padding: "12px 14px", textAlign: "right", color: "rgba(255, 255, 255, 0.5)" }}>
                                     CLOSED

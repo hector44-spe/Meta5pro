@@ -1,7 +1,7 @@
 export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
-import { atomic, debitMain, insertTransaction, money, InsufficientFundsError } from "@/lib/ledger";
+import { atomic, debitMain, debitAsset, insertTransaction, money, InsufficientFundsError } from "@/lib/ledger";
 import { getVerifiedPrice } from "@/lib/prices";
 import { notify, fmtUsd } from "@/lib/notify";
 import { setTradeConfig } from "@/lib/trade-config";
@@ -52,28 +52,71 @@ export async function POST(req: Request) {
       );
     }
 
-    const { side, symbol, fundingAsset, amount, leverage, duration } = parsed.data;
+    const { side, symbol, fundingAsset: rawFundingAsset, amount, leverage, duration } = parsed.data;
+    const fundingAsset = (rawFundingAsset || "USD").toUpperCase();
+    const isUsdFunding = fundingAsset === "USD";
+
     const durationMs = parseDurationMs(duration);
     const closeAt = new Date(Date.now() + durationMs).toISOString();
 
-    // Required margin for position
-    const requiredMargin = money(amount / leverage);
+    // Required margin in USD
+    const requiredMarginUsd = money(amount / leverage);
 
-    // Fill at the live market price
+    // Get live price of the traded symbol
     const fillPrice = await getVerifiedPrice(symbol);
     if (!fillPrice) {
       return NextResponse.json({ error: `No live price for ${symbol}. Try again shortly.` }, { status: 503 });
     }
     const filledQuantity = (amount / fillPrice).toFixed(6);
 
+    // Get live price of funding asset (if not USD)
+    let fundingAssetPrice = 1;
+    let requiredAssetUnits = requiredMarginUsd;
+
+    if (!isUsdFunding) {
+      if (fundingAsset === "USDT" || fundingAsset === "USDC") {
+        fundingAssetPrice = 1;
+      } else {
+        const p = await getVerifiedPrice(fundingAsset);
+        if (!p || p <= 0) {
+          return NextResponse.json(
+            { error: `Verified market price for ${fundingAsset} is temporarily unavailable. Try again shortly.` },
+            { status: 503 },
+          );
+        }
+        fundingAssetPrice = p;
+      }
+      requiredAssetUnits = Number((requiredMarginUsd / fundingAssetPrice).toFixed(8));
+    }
+
     try {
       const { position, tx, newBalance } = await atomic(async (t) => {
-        // 1. Deduct margin (throws if balance is insufficient)
-        const newBalance = await debitMain(t, session.userId, requiredMargin);
+        // 1. Deduct margin from the appropriate balance (throws InsufficientFundsError if balance is too low)
+        let newBalance: number;
+        if (isUsdFunding) {
+          newBalance = await debitMain(t, session.userId, requiredMarginUsd, {
+            referenceType: `TRADE_${side}`,
+            description: `Margin for ${symbol} trade`,
+          });
+        } else {
+          newBalance = await debitAsset(t, session.userId, fundingAsset, requiredAssetUnits, {
+            referenceType: `TRADE_${side}`,
+            description: `Margin for ${symbol} trade funded with ${fundingAsset}`,
+            usdValue: requiredMarginUsd,
+          });
+        }
 
         // 2. Open the position
         const position = await t.position.create({
-          data: { userId: session.userId, symbol, fundingAsset, type: side, amount, entryPrice: fillPrice, leverage },
+          data: {
+            userId: session.userId,
+            symbol,
+            fundingAsset,
+            type: side,
+            amount,
+            entryPrice: fillPrice,
+            leverage,
+          },
         });
 
         // 3. Record trade transaction
@@ -83,25 +126,32 @@ export async function POST(req: Request) {
           type: `TRADE_${side}`,
           amount,
           currency: symbol,
-          assetSymbol: rawSym,
-          assetAmount: Number(filledQuantity),
+          assetSymbol: isUsdFunding ? rawSym : fundingAsset,
+          assetAmount: isUsdFunding ? Number(filledQuantity) : requiredAssetUnits,
           txHash: `ORD_${position.id.substring(0, 8).toUpperCase()}`,
           status: "APPROVED",
         });
+
         return { position, tx, newBalance };
       });
 
-      // Save duration & closing schedule
+      // Save duration, closing schedule, and funding asset metadata
       await setTradeConfig(position.id, {
         duration,
         closeAt,
+        fundingAssetUnits: requiredAssetUnits,
+        entryFundingAssetPrice: fundingAssetPrice,
       });
+
+      const marginDesc = isUsdFunding
+        ? fmtUsd(requiredMarginUsd)
+        : `${requiredAssetUnits.toFixed(6)} ${fundingAsset} (~${fmtUsd(requiredMarginUsd)})`;
 
       await notify(
         session.userId,
         "trade",
         `${side === "BUY" ? "Buy" : side === "SELL" ? "Sell" : "Convert"} order filled`,
-        `${fmtUsd(amount)} of ${symbol} at ${fmtUsd(fillPrice)} with ${leverage}x leverage. Margin held: ${fmtUsd(requiredMargin)}. Duration: ${duration}.`,
+        `${fmtUsd(amount)} of ${symbol} at ${fmtUsd(fillPrice)} with ${leverage}x leverage. Margin held: ${marginDesc}. Duration: ${duration}.`,
       );
 
       return NextResponse.json({
@@ -113,7 +163,9 @@ export async function POST(req: Request) {
           fundingAsset,
           notionalAmount: amount,
           leverage,
-          requiredMargin,
+          requiredMargin: requiredMarginUsd,
+          requiredAssetUnits: isUsdFunding ? null : requiredAssetUnits,
+          fundingAssetPrice,
           fillPrice,
           filledQuantity,
           duration,
@@ -122,13 +174,20 @@ export async function POST(req: Request) {
           transactionId: tx.id,
         },
         newBalance,
-        message: `${side} order for $${amount} ${symbol} executed at $${fillPrice}. Margin locked: $${requiredMargin.toFixed(2)}`,
+        fundingAsset,
+        message: `${side} order for $${amount} ${symbol} executed at $${fillPrice}. Margin locked: ${marginDesc}`,
       });
     } catch (e) {
       if (e instanceof InsufficientFundsError) {
+        const requiredStr = isUsdFunding
+          ? `$${requiredMarginUsd.toFixed(2)} USD`
+          : `${requiredAssetUnits} ${fundingAsset} (~$${requiredMarginUsd.toFixed(2)} USD)`;
+        const availableStr = isUsdFunding
+          ? `$${e.available.toFixed(2)} USD`
+          : `${e.available} ${fundingAsset}`;
         return NextResponse.json(
           {
-            error: `Insufficient margin. Required: $${requiredMargin.toFixed(2)} USD, Available: $${e.available.toFixed(2)} USD`,
+            error: `Insufficient ${fundingAsset} margin. Required: ${requiredStr}, Available: ${availableStr}`,
           },
           { status: 400 },
         );

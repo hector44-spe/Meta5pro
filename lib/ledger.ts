@@ -20,7 +20,7 @@ export function atomic<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
 }
 
 export class InsufficientFundsError extends Error {
-  constructor(public available: number) {
+  constructor(public available: number, public assetSymbol: string = "USD") {
     super("Insufficient funds");
   }
 }
@@ -30,6 +30,8 @@ export interface LedgerContext {
   referenceId?: string;
   description?: string;
   counterAccount?: string;
+  currency?: string;
+  usdValue?: number;
 }
 
 async function recordBalancedTransfer(
@@ -41,7 +43,7 @@ async function recordBalancedTransfer(
   context: LedgerContext = {},
 ) {
   const transferId = crypto.randomUUID();
-  const value = money(amount);
+  const value = money(context.usdValue ?? amount);
   const userAmount = direction === "credit" ? value : -value;
   await tx.ledgerEntry.createMany({
     data: [
@@ -50,6 +52,7 @@ async function recordBalancedTransfer(
         userId,
         account: userAccount,
         amount: userAmount,
+        currency: context.currency || "USD",
         referenceType: context.referenceType,
         referenceId: context.referenceId,
         description: context.description,
@@ -58,6 +61,7 @@ async function recordBalancedTransfer(
         transferId,
         account: context.counterAccount || "PLATFORM_CLEARING",
         amount: -userAmount,
+        currency: context.currency || "USD",
         referenceType: context.referenceType,
         referenceId: context.referenceId,
         description: context.description,
@@ -78,9 +82,70 @@ export async function debitMain(tx: Tx, userId: string, amount: number, context:
     where: { userId, mainBalance: { gte: amt } },
     data: { mainBalance: { decrement: amt } },
   });
-  if (res.count !== 1) throw new InsufficientFundsError((await getMainBalance(tx, userId)) ?? 0);
+  if (res.count !== 1) throw new InsufficientFundsError((await getMainBalance(tx, userId)) ?? 0, "USD");
   await recordBalancedTransfer(tx, userId, `USER:${userId}:MAIN`, amt, "debit", context);
   return (await getMainBalance(tx, userId))!;
+}
+
+export async function getAssetBalance(tx: Tx, userId: string, symbol: string): Promise<number> {
+  const normSymbol = symbol.trim().toUpperCase();
+  const a = await tx.assetBalance.findUnique({
+    where: { userId_symbol: { userId, symbol: normSymbol } },
+    select: { amount: true },
+  });
+  return a ? a.amount.toNumber() : 0;
+}
+
+/** Debits an asset balance only if enough funds exist; throws InsufficientFundsError otherwise. */
+export async function debitAsset(
+  tx: Tx,
+  userId: string,
+  symbol: string,
+  amount: number,
+  context: LedgerContext = {},
+): Promise<number> {
+  const normSymbol = symbol.trim().toUpperCase();
+  const amt = Number(amount.toFixed(10));
+  if (amt <= 0) return await getAssetBalance(tx, userId, normSymbol);
+
+  const res = await tx.assetBalance.updateMany({
+    where: { userId, symbol: normSymbol, amount: { gte: amt } },
+    data: { amount: { decrement: amt } },
+  });
+  if (res.count !== 1) {
+    const available = await getAssetBalance(tx, userId, normSymbol);
+    throw new InsufficientFundsError(available, normSymbol);
+  }
+  await recordBalancedTransfer(tx, userId, `USER:${userId}:ASSET:${normSymbol}`, amt, "debit", {
+    ...context,
+    currency: normSymbol,
+  });
+  return await getAssetBalance(tx, userId, normSymbol);
+}
+
+/** Credits an asset balance atomically (upserting if doesn't exist). */
+export async function creditAsset(
+  tx: Tx,
+  userId: string,
+  symbol: string,
+  amount: number,
+  context: LedgerContext = {},
+): Promise<number> {
+  const normSymbol = symbol.trim().toUpperCase();
+  const amt = Number(amount.toFixed(10));
+  if (amt <= 0) return await getAssetBalance(tx, userId, normSymbol);
+
+  const a = await tx.assetBalance.upsert({
+    where: { userId_symbol: { userId, symbol: normSymbol } },
+    create: { userId, symbol: normSymbol, amount: amt },
+    update: { amount: { increment: amt } },
+    select: { amount: true },
+  });
+  await recordBalancedTransfer(tx, userId, `USER:${userId}:ASSET:${normSymbol}`, amt, "credit", {
+    ...context,
+    currency: normSymbol,
+  });
+  return a.amount.toNumber();
 }
 
 export async function creditMain(
