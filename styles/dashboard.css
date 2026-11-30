@@ -24606,3 +24606,17 @@ img, svg, video {
   }
 }
 
+/* Responsive trade order card on mobile screens */
+@media screen and (max-width: 480px) {
+  .dashboard-order-card {
+    padding: 12px 14px !important;
+    gap: 12px !important;
+    border-radius: 10px !important;
+  }
+  .dashboard-order-card select,
+  .dashboard-order-card input[type="text"] {
+    font-size: 13px !important;
+  }
+}
+
+
