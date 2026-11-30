@@ -2463,37 +2463,39 @@ export default function DashboardPage() {
                   return (
                     <div
                       style={{
-                        backgroundColor: "rgba(255, 255, 255, 0.03)",
-                        border: "1px solid rgba(255, 255, 255, 0.06)",
-                        borderRadius: "8px",
-                        padding: "8px 10px",
-                        marginTop: "8px",
+                        backgroundColor: "rgba(255, 255, 255, 0.02)",
+                        border: "1px solid rgba(255, 255, 255, 0.05)",
+                        borderRadius: "6px",
+                        padding: "5px 8px",
+                        marginTop: "6px",
                         display: "flex",
                         flexDirection: "column",
-                        gap: "5px",
-                        fontSize: "11px",
+                        gap: "3px",
+                        fontSize: "9.5px",
+                        lineHeight: 1.3,
+                        color: "#ffffff",
                       }}
                     >
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "4px" }}>
-                        <span style={{ color: "rgba(255, 255, 255, 0.55)" }}>
-                          Trade Value: <strong style={{ color: "#fff" }}>${notional.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+                        <span style={{ color: "#ffffff", textDecoration: "none" }}>
+                          Trade Value: <strong style={{ color: "#ffffff", fontWeight: 600, textDecoration: "none" }}>${notional.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
                         </span>
-                        <span style={{ color: "rgba(255, 255, 255, 0.55)" }}>
-                          Order Size: <strong style={{ color: "#38bdf8" }}>{coinQty.toFixed(6)} {currency}</strong>
+                        <span style={{ color: "#ffffff", textDecoration: "none" }}>
+                          Order Size: <strong style={{ color: "#ffffff", fontWeight: 600, textDecoration: "none" }}>{coinQty.toFixed(6)} {currency}</strong>
                         </span>
                       </div>
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "4px" }}>
-                        <span style={{ color: "rgba(255, 255, 255, 0.55)" }}>
-                          Margin: <strong style={{ color: isInsufficient ? "#ef4444" : "#f59e0b" }}>${marginUsd.toFixed(2)} USD</strong>
+                        <span style={{ color: "#ffffff", textDecoration: "none" }}>
+                          Margin: <strong style={{ color: isInsufficient ? "#ef4444" : "#ffffff", fontWeight: 600, textDecoration: "none" }}>${marginUsd.toFixed(2)} USD</strong>
                         </span>
                         {!isUsdFunding && (
-                          <span style={{ color: "rgba(255, 255, 255, 0.55)" }}>
-                            In {fundingAsset}: <strong style={{ color: "#f59e0b" }}>{(marginUsd / fundPrice).toFixed(6)} {fundingAsset}</strong>
+                          <span style={{ color: "#ffffff", textDecoration: "none" }}>
+                            In {fundingAsset}: <strong style={{ color: "#ffffff", fontWeight: 600, textDecoration: "none" }}>{(marginUsd / fundPrice).toFixed(6)} {fundingAsset}</strong>
                           </span>
                         )}
                       </div>
                       {accountType === "real" && isInsufficient && (
-                        <div style={{ color: "#ef4444", fontSize: "10.5px", marginTop: "2px", fontWeight: 500 }}>
+                        <div style={{ color: "#ef4444", fontSize: "9px", marginTop: "2px", fontWeight: 500 }}>
                           ⚠️ Insufficient USD cash balance (${realBalance.toFixed(2)} available)
                         </div>
                       )}
