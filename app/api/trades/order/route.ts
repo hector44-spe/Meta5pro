@@ -23,12 +23,15 @@ function parseDurationMs(durationStr: string): number {
 
 const orderSchema = z.object({
   side: z.enum(["BUY", "SELL", "CONVERT"]),
-  symbol: z.string().default("BTC"),
-  fundingAsset: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{2,10}$/).default("USD"),
+  symbol: z.string().nullish().transform((v) => (v ? v.trim() : "BTC")),
+  fundingAsset: z
+    .string()
+    .nullish()
+    .transform((v) => (v ? v.trim().toUpperCase() : "USD")),
   amount: z.number().positive("Trade amount must be positive"),
-  amountMode: z.enum(["usd", "asset"]).optional(),
-  leverage: z.number().int().min(1).max(100).default(5),
-  duration: z.string().optional().default("2 minutes"),
+  amountMode: z.enum(["usd", "asset"]).nullish(),
+  leverage: z.number().int().min(1).max(100).nullish().transform((v) => v ?? 5),
+  duration: z.string().nullish().transform((v) => (v ? v.trim() : "2 minutes")),
   stopLoss: z.string().nullish(),
   takeProfit: z.string().nullish(),
 });
@@ -59,28 +62,7 @@ export async function POST(req: Request) {
     const isUsdFunding = fundingAsset === "USD";
     const rawSym = symbol.toUpperCase().replace(/\/USDT$|\/USD$|USDT$|USD$/, "").trim();
 
-    // 1. Ownership Guard: Ensure the user actually owns / holds the crypto asset they are trading
-    if (rawSym !== "USD") {
-      const [userAsset, userDeposit] = await Promise.all([
-        prisma.assetBalance.findFirst({
-          where: { userId: session.userId, symbol: rawSym, amount: { gt: 0 } },
-        }),
-        prisma.transaction.findFirst({
-          where: { userId: session.userId, assetSymbol: rawSym, type: "DEPOSIT", status: "APPROVED" },
-        }),
-      ]);
-
-      if (!userAsset && !userDeposit) {
-        return NextResponse.json(
-          {
-            error: `You cannot trade ${rawSym} because you do not hold any ${rawSym} in your account. You can only trade crypto assets available in your portfolio.`,
-          },
-          { status: 403 },
-        );
-      }
-    }
-
-    // 2. Funding Guard: If funding with an asset, ensure user actually holds that funding asset
+    // Funding Guard: If funding with an asset, ensure user actually holds that funding asset
     if (!isUsdFunding) {
       const [fundAsset, fundDeposit] = await Promise.all([
         prisma.assetBalance.findFirst({

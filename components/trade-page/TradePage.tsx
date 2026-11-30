@@ -128,11 +128,17 @@ function TradingContent() {
     return Array.from(new Set(["USD", ...withBalance]));
   }, [holdings]);
 
+  // If user has $0 USD cash but holds crypto in portfolio, auto-select their holding as funding asset
+  useEffect(() => {
+    if (realBalance <= 0 && holdings.length > 0) {
+      const firstFundable = holdings.find((h) => h.units > 0);
+      if (firstFundable && fundingAsset === "USD") {
+        setFundingAsset(firstFundable.symbol.toUpperCase());
+      }
+    }
+  }, [realBalance, holdings, fundingAsset]);
+
   const isCryptoType = tradeType === "Crypto";
-  const userOwnsAsset = useMemo(() => {
-    if (!isCryptoType || currency === "USD") return true;
-    return holdings.some((h) => h.symbol.toUpperCase() === currency.toUpperCase() && h.units > 0);
-  }, [isCryptoType, currency, holdings]);
 
   // Convert state matching Image 2
   const [convertFromSymbol, setConvertFromSymbol] = useState("USD");
@@ -438,14 +444,6 @@ function TradingContent() {
       setNotification({
         type: "error",
         message: "Please enter a valid trade amount.",
-      });
-      return;
-    }
-
-    if (!userOwnsAsset) {
-      setNotification({
-        type: "error",
-        message: `You cannot trade ${currency} because you do not hold any ${currency} in your account. You can only trade crypto assets available in your portfolio.`,
       });
       return;
     }
@@ -1852,64 +1850,36 @@ function TradingContent() {
                 )}
               </div>
 
-              {/* Asset Not Owned Warning */}
-              {!userOwnsAsset && (
-                <div
-                  style={{
-                    padding: "9px 12px",
-                    backgroundColor: "rgba(248, 73, 96, 0.12)",
-                    border: "1px solid rgba(248, 73, 96, 0.3)",
-                    borderRadius: "8px",
-                    color: "#f84960",
-                    fontSize: "11.5px",
-                    fontWeight: 500,
-                    margin: "8px 0 2px",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "8px",
-                  }}
-                >
-                  <AlertCircle size={15} style={{ flexShrink: 0 }} />
-                  <span>
-                    You do not own any <strong>{currency}</strong>. Only crypto assets in your portfolio can be traded.
-                  </span>
-                </div>
-              )}
-
               {/* Action Button (Sell or Buy) */}
               <button
                 onClick={handleTradeAction}
-                disabled={orderExecuting || isFrozen || !userOwnsAsset}
+                disabled={orderExecuting || isFrozen}
                 style={{
                   width: "100%",
                   padding: "13px",
                   borderRadius: "8px",
                   backgroundColor: isFrozen
                     ? "rgba(255, 255, 255, 0.12)"
-                    : !userOwnsAsset
-                      ? "rgba(255, 255, 255, 0.08)"
-                      : orderTab === "sell"
-                        ? "#f84960"
-                        : "#01b28b",
-                  color: !userOwnsAsset ? "rgba(255, 255, 255, 0.4)" : "#ffffff",
-                  border: !userOwnsAsset ? "1px solid rgba(255, 255, 255, 0.12)" : "none",
+                    : orderTab === "sell"
+                      ? "#f84960"
+                      : "#01b28b",
+                  color: "#ffffff",
+                  border: "none",
                   fontSize: "14px",
                   fontWeight: 600,
-                  cursor: isFrozen || !userOwnsAsset ? "not-allowed" : "pointer",
+                  cursor: isFrozen ? "not-allowed" : "pointer",
                   transition: "all 0.15s ease",
-                  opacity: orderExecuting || isFrozen || !userOwnsAsset ? 0.7 : 1,
+                  opacity: orderExecuting || isFrozen ? 0.7 : 1,
                   marginTop: "6px",
                 }}
               >
                 {isFrozen
                   ? "Account Frozen (Trading Restricted)"
-                  : !userOwnsAsset
-                    ? `Acquire ${currency} to trade`
-                    : orderExecuting
-                      ? "Executing..."
-                      : orderTab === "sell"
-                        ? "Sell"
-                        : "Buy"}
+                  : orderExecuting
+                    ? "Executing..."
+                    : orderTab === "sell"
+                      ? "Sell"
+                      : "Buy"}
               </button>
             </>
           )}
