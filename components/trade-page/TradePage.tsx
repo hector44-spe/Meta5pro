@@ -1494,20 +1494,20 @@ function TradingContent() {
                       }}
                     >
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "4px" }}>
-                        <span style={{ color: "#ffffff", textDecoration: "none" }}>
-                          Trade Value: <strong style={{ color: "#ffffff", fontWeight: 600, textDecoration: "none" }}>${notional.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+                        <span style={{ color: "#ffffff", textDecoration: "none", fontSize: "9.5px" }}>
+                          Trade Value: <span style={{ color: "#ffffff", fontWeight: 500, fontSize: "9.5px", textDecoration: "none" }}>${notional.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                         </span>
-                        <span style={{ color: "#ffffff", textDecoration: "none" }}>
-                          Order Size: <strong style={{ color: "#ffffff", fontWeight: 600, textDecoration: "none" }}>{coinQty.toFixed(6)} {currency}</strong>
+                        <span style={{ color: "#ffffff", textDecoration: "none", fontSize: "9.5px" }}>
+                          Order Size: <span style={{ color: "#ffffff", fontWeight: 500, fontSize: "9.5px", textDecoration: "none" }}>{coinQty.toFixed(6)} {currency}</span>
                         </span>
                       </div>
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "4px" }}>
-                        <span style={{ color: "#ffffff", textDecoration: "none" }}>
-                          Margin: <strong style={{ color: isInsufficient ? "#ef4444" : "#ffffff", fontWeight: 600, textDecoration: "none" }}>${marginUsd.toFixed(2)} USD</strong>
+                        <span style={{ color: "#ffffff", textDecoration: "none", fontSize: "9.5px" }}>
+                          Margin: <span style={{ color: isInsufficient ? "#ef4444" : "#ffffff", fontWeight: 500, fontSize: "9.5px", textDecoration: "none" }}>${marginUsd.toFixed(2)} USD</span>
                         </span>
                         {!isUsdFunding && (
-                          <span style={{ color: "#ffffff", textDecoration: "none" }}>
-                            In {fundingAsset}: <strong style={{ color: "#ffffff", fontWeight: 600, textDecoration: "none" }}>{(marginUsd / fundPrice).toFixed(6)} {fundingAsset}</strong>
+                          <span style={{ color: "#ffffff", textDecoration: "none", fontSize: "9.5px" }}>
+                            In {fundingAsset}: <span style={{ color: "#ffffff", fontWeight: 500, fontSize: "9.5px", textDecoration: "none" }}>{(marginUsd / fundPrice).toFixed(6)} {fundingAsset}</span>
                           </span>
                         )}
                       </div>

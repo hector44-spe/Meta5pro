@@ -1828,7 +1828,7 @@
     animation-direction: alternate;
   }
 
-  strong {
+  .demo_account_info strong {
     color: var(--color-primary) !important;
     font-weight: 600;
     cursor: pointer;
@@ -1839,7 +1839,7 @@
     transition: all 0.2s ease-in-out;
   }
 
-  strong:hover {
+  .demo_account_info strong:hover {
     color: var(--color-primary-hover) !important;
   }
 
