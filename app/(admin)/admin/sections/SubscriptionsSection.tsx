@@ -39,8 +39,10 @@ interface AdminInvestment {
 
 export default function SubscriptionsSection({
   flash,
+  onUpdate,
 }: {
   flash: (kind: "ok" | "error", text: string) => void;
+  onUpdate?: () => void;
 }) {
   const [investments, setInvestments] = useState<AdminInvestment[]>([]);
   const [plans, setPlans] = useState<AdminSubscriptionPlan[]>([]);
@@ -102,6 +104,7 @@ export default function SubscriptionsSection({
       if (!res.ok) throw new Error("Update failed");
       flash("ok", `Subscription status set to ${newStatus}.`);
       loadData();
+      onUpdate?.();
     } catch (e: any) {
       flash("error", e.message || "Failed to update status");
     }

@@ -246,6 +246,8 @@ function AdminContent() {
   const [loading, setLoading] = useState(true);
   const [adminEmail, setAdminEmail] = useState("");
   const [pendingVerifications, setPendingVerifications] = useState(0);
+  const [cardsCount, setCardsCount] = useState(0);
+  const [subscriptionsCount, setSubscriptionsCount] = useState(0);
 
   // Approve / reject confirmation
   const [confirmTx, setConfirmTx] = useState<{ tx: AdminTx; action: "approve" | "reject" } | null>(null);
@@ -272,12 +274,14 @@ function AdminContent() {
           Pragma: "no-cache",
         },
       };
-      const [txRes, userRes, addrRes, meRes, verifRes] = await Promise.all([
+      const [txRes, userRes, addrRes, meRes, verifRes, cardsRes, subsRes] = await Promise.all([
         fetch("/api/admin/transactions", fetchOpts),
         fetch("/api/admin/users", fetchOpts),
         fetch("/api/settings/addresses", fetchOpts),
         fetch("/api/auth/me", fetchOpts),
         fetch("/api/admin/verifications", fetchOpts),
+        fetch("/api/admin/cards", fetchOpts),
+        fetch("/api/admin/subscriptions", fetchOpts),
       ]);
       if (txRes.ok) setTransactions((await txRes.json()).transactions || []);
       if (userRes.ok) setUsers((await userRes.json()).users || []);
@@ -287,6 +291,18 @@ function AdminContent() {
         const vData = await verifRes.json();
         const pending = (vData.submissions || []).filter((s: { status: string }) => s.status === "PENDING").length;
         setPendingVerifications(pending);
+      }
+      if (cardsRes.ok) {
+        const cData = await cardsRes.json();
+        const cList = cData.cards || [];
+        const pending = cList.filter((c: any) => c.status === "pending").length;
+        setCardsCount(pending > 0 ? pending : cList.length);
+      }
+      if (subsRes.ok) {
+        const sData = await subsRes.json();
+        const invList = sData.investments || [];
+        const active = invList.filter((i: any) => i.status === "RUNNING").length;
+        setSubscriptionsCount(active > 0 ? active : invList.length);
       }
     } catch {
       if (!silent) flash("error", "Could not load data. Check your connection and refresh.");
@@ -361,16 +377,16 @@ function AdminContent() {
     { id: "overview", label: "Overview", icon: <LayoutDashboard size={18} /> },
     { id: "deposits", label: "Deposits", icon: <ArrowDownToLine size={18} />, count: pendingDeposits.length },
     { id: "withdrawals", label: "Withdrawals", icon: <ArrowUpFromLine size={18} />, count: pendingWithdrawals.length },
-    { id: "users", label: "Users", icon: <Users size={18} /> },
+    { id: "users", label: "Users", icon: <Users size={18} />, count: users.filter((u) => u.role !== "ADMIN").length || users.length },
     { id: "experts", label: "Experts", icon: <UserCheck size={18} /> },
     { id: "trades", label: "Trades", icon: <TrendingUp size={18} /> },
     { id: "signals", label: "Signals", icon: <Radio size={18} /> },
     { id: "staking", label: "Staking", icon: <Layers size={18} /> },
     { id: "mining", label: "Mining", icon: <Cpu size={18} /> },
     { id: "referrals", label: "Referrals", icon: <UserPlus size={18} /> },
-    { id: "card-requests", label: "Card requests", icon: <CreditCard size={18} /> },
+    { id: "card-requests", label: "Card requests", icon: <CreditCard size={18} />, count: cardsCount },
     { id: "cards", label: "Cards", icon: <Layers size={18} /> },
-    { id: "subscriptions", label: "Subscription", icon: <Sparkles size={18} /> },
+    { id: "subscriptions", label: "Subscription", icon: <Sparkles size={18} />, count: subscriptionsCount },
     { id: "addresses", label: "Deposit addresses", icon: <Wallet size={18} /> },
     { id: "verifications", label: "Verification", icon: <ScanFace size={18} />, count: pendingVerifications },
     { id: "support", label: "Live support", icon: <MessageSquare size={18} /> },
@@ -534,11 +550,11 @@ function AdminContent() {
 
           {section === "referrals" && <ReferralsSection />}
 
-          {section === "card-requests" && <CardRequestsSection flash={flash} />}
+          {section === "card-requests" && <CardRequestsSection flash={flash} onUpdate={loadAll} />}
 
           {section === "cards" && <CardsSection flash={flash} />}
 
-          {section === "subscriptions" && <SubscriptionsSection flash={flash} />}
+          {section === "subscriptions" && <SubscriptionsSection flash={flash} onUpdate={loadAll} />}
 
           {section === "addresses" && <DepositAddressSection flash={flash} />}
 

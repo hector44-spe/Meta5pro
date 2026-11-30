@@ -37,8 +37,10 @@ interface AdminUserCard {
 
 export default function CardRequestsSection({
   flash,
+  onUpdate,
 }: {
   flash: (kind: "ok" | "error", text: string) => void;
+  onUpdate?: () => void;
 }) {
   const [cards, setCards] = useState<AdminUserCard[]>([]);
   const [loading, setLoading] = useState(true);
@@ -94,6 +96,7 @@ export default function CardRequestsSection({
       if (!res.ok) throw new Error("Status update failed");
       flash("ok", `Card request marked as ${newStatus}.`);
       loadCards();
+      onUpdate?.();
     } catch (e: any) {
       flash("error", e.message || "Failed to update status");
     }
@@ -115,6 +118,7 @@ export default function CardRequestsSection({
           if (!res.ok) throw new Error("Delete failed");
           flash("ok", "Card request deleted.");
           loadCards();
+          onUpdate?.();
         } catch (e: any) {
           flash("error", e.message || "Failed to delete");
         } finally {
