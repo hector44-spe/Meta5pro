@@ -2730,7 +2730,7 @@ export default function DashboardPage() {
                             <tr style={{ color: "rgba(255, 255, 255, 0.4)", borderBottom: "1px solid rgba(255, 255, 255, 0.06)" }}>
                               <th style={{ padding: "10px 14px", fontWeight: 500, whiteSpace: "nowrap" }}>Asset</th>
                               <th style={{ padding: "10px 14px", fontWeight: 500, whiteSpace: "nowrap" }}>Side</th>
-                              <th style={{ padding: "10px 14px", fontWeight: 500, whiteSpace: "nowrap" }}>Size (Margin)</th>
+                              <th style={{ padding: "10px 14px", fontWeight: 500, whiteSpace: "nowrap" }}>Size</th>
                               <th style={{ padding: "10px 14px", fontWeight: 500, whiteSpace: "nowrap" }}>Entry price</th>
                               <th style={{ padding: "10px 14px", fontWeight: 500, whiteSpace: "nowrap" }}>Mark price</th>
                               <th style={{ padding: "10px 14px", fontWeight: 500, whiteSpace: "nowrap" }}>Unrealized PnL</th>
@@ -2774,13 +2774,10 @@ export default function DashboardPage() {
                                       {side} {pos.leverage}x
                                     </span>
                                   </td>
-                                  <td style={{ padding: "12px 14px", color: "rgba(255, 255, 255, 0.85)", whiteSpace: "nowrap" }}>
-                                    <div>${pos.amount.toFixed(2)} (${posMargin.toFixed(2)})</div>
-                                    <div style={{ fontSize: "10.5px", color: "rgba(255, 255, 255, 0.45)" }}>
-                                      ≈ {(pos.amount / (pos.entryPrice || 1)).toFixed(6)} {pos.symbol}
-                                    </div>
+                                  <td style={{ padding: "12px 14px", color: "#fff", fontWeight: 600, whiteSpace: "nowrap" }}>
+                                    <div>{(pos.amount / (pos.entryPrice || 1)).toFixed(6)} {pos.symbol}</div>
                                     {(pos as any).fundingAsset && (pos as any).fundingAsset !== "USD" && (
-                                      <div style={{ fontSize: "10px", color: "#38bdf8", fontWeight: 600 }}>
+                                      <div style={{ fontSize: "10px", color: "#38bdf8", fontWeight: 500 }}>
                                         Funded in {(pos as any).fundingAsset}
                                       </div>
                                     )}
