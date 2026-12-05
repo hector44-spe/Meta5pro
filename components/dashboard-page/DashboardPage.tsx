@@ -304,8 +304,6 @@ export default function DashboardPage() {
       usd: number;
       changePercent: number;
       changeUsd: number;
-      marketChangePercent: number;
-      marketChangeUsd: number;
       realizedTradePnl: number;
     }>();
 
@@ -313,15 +311,16 @@ export default function DashboardPage() {
     for (const h of holdings) {
       const u = h.units; // Only approved units; do not add unapproved pending deposits
       if (u > 0 || h.pendingUnits > 0) {
-        const p = prices[h.symbol] ?? h.price ?? 0;
+        // The holdings endpoint is the canonical valuation source used by the
+        // headline balance, navbar and asset pages. Avoid mixing a second price
+        // refresh into the displayed holding value.
+        const p = h.price ?? prices[h.symbol] ?? 0;
         heldMap.set(h.symbol.toUpperCase(), {
           units: u,
           pendingUnits: h.pendingUnits,
-          usd: u * p,
+          usd: h.usd ?? u * p,
           changePercent: h.changePercent ?? 0,
           changeUsd: h.changeUsd ?? 0,
-          marketChangePercent: h.marketChange24h ?? 0,
-          marketChangeUsd: h.marketChange24hUsd ?? 0,
           realizedTradePnl: h.realizedTradePnl,
         });
       }
@@ -335,11 +334,9 @@ export default function DashboardPage() {
         usd: fmtUsdValue(data.usd),
         amount: fmtUnitsValue(data.units, sym),
         pendingAmount: data.pendingUnits > 0 ? fmtUnitsValue(data.pendingUnits, sym) : null,
-        livePrice: prices[sym] ?? 0,
+        livePrice: holdings.find((holding) => holding.symbol.toUpperCase() === sym)?.price ?? prices[sym] ?? 0,
         changePercent: data.changePercent,
         changeUsd: data.changeUsd,
-        marketChangePercent: data.marketChangePercent,
-        marketChangeUsd: data.marketChangeUsd,
         realizedTradePnl: data.realizedTradePnl,
       }))
       .sort((a, b) => b.usdNum - a.usdNum);
@@ -356,8 +353,6 @@ export default function DashboardPage() {
         livePrice: prices[sym] ?? 0,
         changePercent: 0,
         changeUsd: 0,
-        marketChangePercent: 0,
-        marketChangeUsd: 0,
         realizedTradePnl: 0,
       }));
 
@@ -816,24 +811,18 @@ export default function DashboardPage() {
                 {hideBalance ? "••••••" : !balanceLoaded ? "…" : portfolioBalance === 0 ? "$0" : formatMoney(portfolioBalance)}
               </div>
               {!hideBalance && balanceLoaded && holdingsSummary.totalCostBasisUsd > 0 && (
-                <>
-                  <div
-                    style={{
-                      marginTop: "7px",
-                      color: portfolioChangeUsd > 0 ? "#01b28b" : portfolioChangeUsd < 0 ? "#f84960" : "rgba(255, 255, 255, 0.55)",
-                      fontSize: "12.5px",
-                      fontWeight: 600,
-                      fontVariantNumeric: "tabular-nums",
-                    }}
-                  >
-                    Since acquisition {portfolioChangeUsd > 0 ? "+" : portfolioChangeUsd < 0 ? "−" : ""}{formatMoney(Math.abs(portfolioChangeUsd))}
-                    {" "}({portfolioChangePercent > 0 ? "+" : ""}{portfolioChangePercent.toFixed(2)}%)
-                  </div>
-                  <div style={{ marginTop: 3, color: "rgba(255, 255, 255, 0.48)", fontSize: "10.5px", fontWeight: 500, fontVariantNumeric: "tabular-nums" }}>
-                    24h market {holdingsSummary.totalMarketChange24hUsd > 0 ? "+" : holdingsSummary.totalMarketChange24hUsd < 0 ? "−" : ""}{formatMoney(Math.abs(holdingsSummary.totalMarketChange24hUsd))}
-                    {" "}({holdingsSummary.totalMarketChange24hPercent > 0 ? "+" : ""}{holdingsSummary.totalMarketChange24hPercent.toFixed(2)}%)
-                  </div>
-                </>
+                <div
+                  style={{
+                    marginTop: "7px",
+                    color: portfolioChangeUsd > 0 ? "#01b28b" : portfolioChangeUsd < 0 ? "#f84960" : "rgba(255, 255, 255, 0.55)",
+                    fontSize: "12.5px",
+                    fontWeight: 600,
+                    fontVariantNumeric: "tabular-nums",
+                  }}
+                >
+                  {portfolioChangeUsd > 0 ? "+" : portfolioChangeUsd < 0 ? "−" : ""}{formatMoney(Math.abs(portfolioChangeUsd))}
+                  {" "}({portfolioChangePercent > 0 ? "+" : ""}{portfolioChangePercent.toFixed(2)}%)
+                </div>
               )}
             </div>
 
@@ -1145,14 +1134,8 @@ export default function DashboardPage() {
                     )}
                     {asset.usdNum > 0 && (
                       <div style={{ fontSize: "10.5px", fontWeight: 600, marginTop: 2, color: asset.changePercent > 0 ? "#01b28b" : asset.changePercent < 0 ? "#f84960" : "rgba(255, 255, 255, 0.45)" }}>
-                        Since acquisition {asset.changeUsd > 0 ? "+" : asset.changeUsd < 0 ? "−" : ""}{fmtUsdValue(Math.abs(asset.changeUsd))}
+                        {asset.changeUsd > 0 ? "+" : asset.changeUsd < 0 ? "−" : ""}{fmtUsdValue(Math.abs(asset.changeUsd))}
                         {" "}({asset.changePercent > 0 ? "+" : ""}{asset.changePercent.toFixed(2)}%)
-                      </div>
-                    )}
-                    {asset.usdNum > 0 && (
-                      <div style={{ fontSize: "9.5px", fontWeight: 500, marginTop: 2, color: asset.marketChangePercent > 0 ? "#01b28b" : asset.marketChangePercent < 0 ? "#f84960" : "rgba(255, 255, 255, 0.4)" }}>
-                        24h market {asset.marketChangeUsd > 0 ? "+" : asset.marketChangeUsd < 0 ? "−" : ""}{fmtUsdValue(Math.abs(asset.marketChangeUsd))}
-                        {" "}({asset.marketChangePercent > 0 ? "+" : ""}{asset.marketChangePercent.toFixed(2)}%)
                       </div>
                     )}
                     {asset.realizedTradePnl !== 0 && (
@@ -1416,14 +1399,8 @@ export default function DashboardPage() {
                     )}
                     {asset.usdNum > 0 && (
                       <div style={{ fontSize: "10.5px", fontWeight: 600, marginTop: 2, color: asset.changePercent > 0 ? "#01b28b" : asset.changePercent < 0 ? "#f84960" : "rgba(255, 255, 255, 0.45)" }}>
-                        Since acquisition {asset.changeUsd > 0 ? "+" : asset.changeUsd < 0 ? "−" : ""}{fmtUsdValue(Math.abs(asset.changeUsd))}
+                        {asset.changeUsd > 0 ? "+" : asset.changeUsd < 0 ? "−" : ""}{fmtUsdValue(Math.abs(asset.changeUsd))}
                         {" "}({asset.changePercent > 0 ? "+" : ""}{asset.changePercent.toFixed(2)}%)
-                      </div>
-                    )}
-                    {asset.usdNum > 0 && (
-                      <div style={{ fontSize: "9.5px", fontWeight: 500, marginTop: 2, color: asset.marketChangePercent > 0 ? "#01b28b" : asset.marketChangePercent < 0 ? "#f84960" : "rgba(255, 255, 255, 0.4)" }}>
-                        24h market {asset.marketChangeUsd > 0 ? "+" : asset.marketChangeUsd < 0 ? "−" : ""}{fmtUsdValue(Math.abs(asset.marketChangeUsd))}
-                        {" "}({asset.marketChangePercent > 0 ? "+" : ""}{asset.marketChangePercent.toFixed(2)}%)
                       </div>
                     )}
                     {asset.realizedTradePnl !== 0 && (

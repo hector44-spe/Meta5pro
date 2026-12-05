@@ -64,19 +64,20 @@ export default function AssetsPage() {
       const live = prices[sym];
       const h = holdings.find((x) => x.symbol === sym);
       const units = h?.units ?? 0;
-      const unitPrice = live ?? h?.price ?? null;
+      const unitPrice = h?.price ?? live ?? null;
+      const heldUsd = h?.usd ?? (units > 0 && unitPrice != null ? units * unitPrice : 0);
       return {
         ...asset,
-        price: live != null ? `$${fmt(live)}/${asset.symbol}` : asset.price,
+        price: unitPrice != null ? `$${fmt(unitPrice)}/${asset.symbol}` : asset.price,
         walletAmount: units > 0 ? `${Number(units.toFixed(8))} ${asset.symbol}` : asset.walletAmount,
         walletValue:
-          units > 0 && unitPrice != null
-            ? `$${(units * unitPrice).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+          units > 0 && heldUsd != null
+            ? `$${heldUsd.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
             : asset.walletValue,
-        heldUsd: units > 0 && unitPrice != null ? units * unitPrice : 0,
+        heldUsd,
         changePercent: h?.changePercent ?? 0,
         changeUsd: h?.changeUsd ?? 0,
-        marketChange24h: changes24h[sym] ?? h?.marketChange24h ?? 0,
+        marketChange24h: h?.marketChange24h ?? changes24h[sym] ?? 0,
       };
     });
   }, [prices, changes24h, holdings]);
@@ -133,9 +134,9 @@ export default function AssetsPage() {
               {hideBalance ? "******" : formattedBalance}
             </div>
             {!hideBalance && balanceLoaded && summary.totalCostBasisUsd > 0 && (
-              <div className={portfolioChangeUsd >= 0 ? "assets-change-positive" : "assets-change-negative"}>
-                {portfolioChangeUsd >= 0 ? "+" : "−"}{formatMoney(Math.abs(portfolioChangeUsd))}
-                {" "}({portfolioChangePercent >= 0 ? "+" : ""}{portfolioChangePercent.toFixed(2)}%)
+              <div className={portfolioChangeUsd > 0 ? "assets-change-positive" : portfolioChangeUsd < 0 ? "assets-change-negative" : "assets-change-neutral"}>
+                {portfolioChangeUsd > 0 ? "+" : portfolioChangeUsd < 0 ? "−" : ""}{formatMoney(Math.abs(portfolioChangeUsd))}
+                {" "}({portfolioChangePercent > 0 ? "+" : ""}{portfolioChangePercent.toFixed(2)}%)
               </div>
             )}
           </div>
@@ -284,8 +285,8 @@ export default function AssetsPage() {
                             {hideBalance ? "******" : asset.walletValue}
                           </span>
                           {!hideBalance && asset.heldUsd > 0 && (
-                            <span className={asset.changePercent >= 0 ? "wallet-change-positive" : "wallet-change-negative"}>
-                              {asset.changePercent >= 0 ? "+" : ""}{asset.changePercent.toFixed(2)}%
+                            <span className={asset.changePercent > 0 ? "wallet-change-positive" : asset.changePercent < 0 ? "wallet-change-negative" : "wallet-change-neutral"}>
+                              {asset.changePercent > 0 ? "+" : ""}{asset.changePercent.toFixed(2)}%
                             </span>
                           )}
                         </div>

@@ -5,7 +5,6 @@ import Link from "next/link";
 import { Eye, EyeOff } from "lucide-react";
 import { useDashboard } from "@/components/DashboardShell";
 import { useHoldings } from "@/lib/useHoldings";
-import { usePrices } from "@/lib/usePrices";
 import assetCatalog from "@/data/assetsData.json";
 import "@/styles/investing-page.css";
 
@@ -35,7 +34,6 @@ function EmptyInvestmentsIcon() {
 export default function InvestingPage() {
   const { hideBalance, setHideBalance, formatMoney } = useDashboard();
   const { holdings } = useHoldings();
-  const { prices } = usePrices();
   const [tab, setTab] = useState<Tab>("stocks");
 
   // Stock positions = holdings whose symbol is a stock in the catalogue
@@ -46,11 +44,11 @@ export default function InvestingPage() {
         const info = catalog.find((c) => c.symbol.toUpperCase() === h.symbol && c.type === "Stocks");
         if (!info || h.units <= 0) return null;
         const catalogPrice = Number(String(info.price).replace(/[^0-9.]/g, "")) || 0;
-        const price = prices[h.symbol] ?? h.price ?? catalogPrice;
-        return { ...info, units: h.units, price, value: h.units * price };
+        const price = h.price ?? catalogPrice;
+        return { ...info, units: h.units, price, value: h.usd ?? h.units * price, change24h: h.marketChange24h };
       })
-      .filter(Boolean) as (CatalogItem & { units: number; price: number; value: number })[];
-  }, [holdings, prices]);
+      .filter(Boolean) as (CatalogItem & { units: number; price: number; value: number; change24h: number })[];
+  }, [holdings]);
 
   const stocksValue = stockPositions.reduce((s, p) => s + p.value, 0);
   const realEstateValue = 0; // real-estate investments are listed here once that product is live
@@ -137,7 +135,9 @@ export default function InvestingPage() {
                           </div>
                         </td>
                         <td>{formatMoney(p.price)}</td>
-                        <td className="inv-muted">—</td>
+                        <td className={p.change24h > 0 ? "inv-positive" : p.change24h < 0 ? "inv-negative" : "inv-muted"}>
+                          {p.change24h > 0 ? "+" : ""}{p.change24h.toFixed(2)}%
+                        </td>
                         <td className="right">
                           <div>{hideBalance ? "******" : formatMoney(p.value)}</div>
                           <div className="inv-muted">{Number(p.units.toFixed(6))} {p.symbol}</div>

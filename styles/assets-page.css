@@ -83,7 +83,8 @@
 }
 
 .assets-change-positive,
-.assets-change-negative {
+.assets-change-negative,
+.assets-change-neutral {
   margin-top: 6px;
   font-size: 12px;
   line-height: 16px;
@@ -94,8 +95,11 @@
 .wallet-change-positive { color: #01b28b; }
 .assets-change-negative,
 .wallet-change-negative { color: #f84960; }
+.assets-change-neutral,
+.wallet-change-neutral { color: rgba(255, 255, 255, 0.45); }
 .wallet-change-positive,
-.wallet-change-negative {
+.wallet-change-negative,
+.wallet-change-neutral {
   font-size: 11px;
   line-height: 14px;
   font-weight: 600;
