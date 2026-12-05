@@ -691,14 +691,6 @@ export default function DashboardShell({ children }: { children: React.ReactNode
               <span>Deposit</span>
             </Link>
             <Link
-              href="/withdraw"
-              className={`dashboard-mobile-grid-item ${pathname.startsWith("/withdraw") ? "active" : ""}`}
-              onClick={() => setMobileSidebarOpen(false)}
-            >
-              <CircleMinus size={22} />
-              <span>Withdraw</span>
-            </Link>
-            <Link
               href="/assets"
               className={`dashboard-mobile-grid-item ${pathname.startsWith("/assets") || pathname.startsWith("/wallet") ? "active" : ""}`}
               onClick={() => setMobileSidebarOpen(false)}
@@ -806,6 +798,14 @@ export default function DashboardShell({ children }: { children: React.ReactNode
               <Settings size={22} />
               <span>Settings</span>
             </button>
+            <Link
+              href="/withdraw"
+              className={`dashboard-mobile-grid-item ${pathname.startsWith("/withdraw") ? "active" : ""}`}
+              onClick={() => setMobileSidebarOpen(false)}
+            >
+              <CircleMinus size={22} />
+              <span>Withdraw</span>
+            </Link>
             <Link
               href="/mining"
               className="dashboard-mobile-grid-item"

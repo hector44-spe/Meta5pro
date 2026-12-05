@@ -21,10 +21,10 @@ import {
   TrendingUp,
   Sparkles,
   Plus,
-  ArrowUpRight,
   ArrowLeftRight,
   MoreHorizontal,
   ArrowUpDown,
+  Users,
 } from "lucide-react";
 import { useDashboard } from "@/components/DashboardShell";
 import CustomConfirmModal, { CustomConfirmState } from "@/components/UI/CustomConfirmModal";
@@ -979,16 +979,6 @@ export default function DashboardPage() {
             <button
               className="balance-card-mobile-action-btn"
               style={{ background: "transparent", backgroundColor: "transparent", border: "none", boxShadow: "none", padding: 0 }}
-              onClick={() => openModal("withdraw")}
-            >
-              <div className="balance-card-mobile-action-icon">
-                <ArrowUpRight size={18} />
-              </div>
-              <span className="balance-card-mobile-action-label">Withdraw</span>
-            </button>
-            <button
-              className="balance-card-mobile-action-btn"
-              style={{ background: "transparent", backgroundColor: "transparent", border: "none", boxShadow: "none", padding: 0 }}
               onClick={() => scrollToTradingPanel("buy")}
             >
               <div className="balance-card-mobile-action-icon">
@@ -1006,6 +996,16 @@ export default function DashboardPage() {
               </div>
               <span className="balance-card-mobile-action-label">Convert</span>
             </button>
+            <Link
+              href="/copy-trading"
+              className="balance-card-mobile-action-btn"
+              style={{ background: "transparent", backgroundColor: "transparent", border: "none", boxShadow: "none", padding: 0, textDecoration: "none" }}
+            >
+              <div className="balance-card-mobile-action-icon">
+                <Users size={18} />
+              </div>
+              <span className="balance-card-mobile-action-label">Copy</span>
+            </Link>
           </div>
 
           {/* Top Assets Table (Image 1) */}
