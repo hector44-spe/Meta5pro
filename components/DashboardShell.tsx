@@ -50,7 +50,6 @@ import NotificationsPanel, { type AppNotification } from "@/components/Notificat
 import AdminSettingsDrawer from "@/components/AdminSettingsDrawer";
 import { usePrices } from "@/lib/usePrices";
 import { useHoldings } from "@/lib/useHoldings";
-import { portfolioChangePercent24h } from "@/lib/market-performance";
 import StakeModal from "@/components/StakeModal";
 import ConnectWalletDrawer from "@/components/ConnectWalletDrawer";
 import CardsDrawer from "@/components/Cards/CardsDrawer";
@@ -311,8 +310,8 @@ export default function DashboardShell({ children }: { children: React.ReactNode
   const assetEquityAdjustment = holdingsSummary.equityAdjustmentUsd ?? ((holdingsSummary.totalUsd || 0) - (holdingsSummary.externalBookUsd || 0));
   const realPortfolioBalance = Math.max(0, realBalance + assetEquityAdjustment);
   const portfolioBalance = accountType === "real" ? realPortfolioBalance : demoBalance;
-  const portfolioMarketChangeUsd = accountType === "real" ? holdingsSummary.totalMarketChange24hUsd : 0;
-  const portfolioMarketChangePercent = portfolioChangePercent24h(portfolioBalance, portfolioMarketChangeUsd);
+  const portfolioAcquisitionChangeUsd = accountType === "real" ? holdingsSummary.totalChangeUsd : 0;
+  const portfolioAcquisitionChangePercent = accountType === "real" ? holdingsSummary.totalChangePercent : 0;
   const [displayCurrency, setDisplayCurrency] = useState("USD");
   const formatMoney = (usd: number) => {
     const code = displayCurrency;
@@ -606,8 +605,8 @@ export default function DashboardShell({ children }: { children: React.ReactNode
     demoBalance,
     currentBalance,
     portfolioBalance,
-    portfolioChangeUsd: portfolioMarketChangeUsd,
-    portfolioChangePercent: portfolioMarketChangePercent,
+    portfolioChangeUsd: portfolioAcquisitionChangeUsd,
+    portfolioChangePercent: portfolioAcquisitionChangePercent,
     refreshBalance: fetchBalance,
     formatMoney,
     balanceLoaded,

@@ -41,6 +41,7 @@ export async function GET() {
         status: "APPROVED",
         assetSymbol: { not: null },
       },
+      orderBy: { createdAt: "asc" },
       select: { currency: true, amount: true, assetSymbol: true, assetAmount: true },
     }),
     prisma.assetBalance
@@ -130,14 +131,37 @@ export async function GET() {
     portfolioUnits.set(asset.symbol.toUpperCase(), asset.amount.toNumber());
   }
 
-  // USD-to-asset conversions have an exact acquisition cost. For older or
-  // asset-to-asset conversions without enough history, the uncovered units are
-  // initialized at their current value rather than reporting a fictitious gain.
+  // Rebuild the conversion cost ledger chronologically. USD purchases establish
+  // acquisition cost; asset-to-asset conversions carry the source asset's
+  // weighted-average cost into the received asset instead of resetting P&L.
   for (const conversion of conversions) {
-    if (!conversion.assetSymbol || conversion.currency.toUpperCase() !== "USD") continue;
-    const sym = conversion.assetSymbol.toUpperCase();
-    convertedUnits.set(sym, (convertedUnits.get(sym) ?? 0) + Number(conversion.assetAmount ?? 0));
-    convertedCost.set(sym, (convertedCost.get(sym) ?? 0) + conversion.amount.toNumber());
+    if (!conversion.assetSymbol) continue;
+    const from = conversion.currency.toUpperCase();
+    const to = conversion.assetSymbol.toUpperCase();
+    const receivedUnits = Number(conversion.assetAmount ?? 0);
+
+    if (from === "USD") {
+      if (to !== "USD" && receivedUnits > 0) {
+        convertedUnits.set(to, (convertedUnits.get(to) ?? 0) + receivedUnits);
+        convertedCost.set(to, (convertedCost.get(to) ?? 0) + conversion.amount.toNumber());
+      }
+      continue;
+    }
+
+    const sourceUnits = convertedUnits.get(from) ?? 0;
+    const sourceCost = convertedCost.get(from) ?? 0;
+    const removedUnits = Math.min(sourceUnits, conversion.amount.toNumber());
+    const removedCost = sourceUnits > 0 ? sourceCost * (removedUnits / sourceUnits) : 0;
+    convertedUnits.set(from, Math.max(0, sourceUnits - removedUnits));
+    convertedCost.set(from, Math.max(0, sourceCost - removedCost));
+
+    // If historical source cost is unknown, leave the received units uncovered;
+    // the calculation below initializes only that unknown portion at current
+    // value rather than inventing an artificial gain.
+    if (to !== "USD" && receivedUnits > 0 && removedCost > 0) {
+      convertedUnits.set(to, (convertedUnits.get(to) ?? 0) + receivedUnits);
+      convertedCost.set(to, (convertedCost.get(to) ?? 0) + removedCost);
+    }
   }
 
   const pending = new Map(pendingDeposits.map((p) => [p.assetSymbol!.toUpperCase(), Number(p._sum.assetAmount ?? 0)]));
