@@ -2,7 +2,8 @@ export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
-import { getPricesFast } from "@/lib/prices";
+import { getPrices } from "@/lib/prices";
+import { marketValueChange24h } from "@/lib/market-performance";
 
 /**
  * Per-asset holdings for the signed-in user:
@@ -14,33 +15,10 @@ export async function GET() {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const snap = getPricesFast();
-
-  // Older approved deposits pre-date assetSymbol/assetAmount. Repair them once
-  // using their booked USD value and the first available market snapshot so
-  // they remain visible and move with subsequent prices instead of vanishing.
-  void prisma.transaction.findMany({
-    where: {
-      userId: session.userId,
-      type: "DEPOSIT",
-      OR: [{ assetSymbol: null }, { assetAmount: null }],
-    },
-    select: { id: true, amount: true, currency: true, assetSymbol: true },
-  }).then((legacyDeposits) => Promise.all(legacyDeposits.map(async (transaction) => {
-    const parsedSymbol = transaction.assetSymbol?.toUpperCase()
-      || transaction.currency.trim().match(/^([A-Z0-9]{2,10})/i)?.[1]?.toUpperCase();
-    const price = parsedSymbol ? snap.prices[parsedSymbol] : null;
-    if (!parsedSymbol || !price || price <= 0) return;
-    await prisma.transaction.update({
-      where: { id: transaction.id },
-      data: {
-        assetSymbol: parsedSymbol,
-        assetAmount: transaction.amount.toNumber() / price,
-      },
-    });
-  }))).catch((error) => console.error("Legacy holding repair failed:", error));
-
-  const [deposits, withdrawals, pendingDeposits, conversions, portfolioAssets, closedTradeResults] = await Promise.all([
+  // Market and database work run together so waiting for a verified cold-start
+  // price snapshot does not add another serial delay to the holdings request.
+  const pricesPromise = getPrices();
+  const holdingsPromise = Promise.all([
     prisma.transaction.groupBy({
       by: ["assetSymbol"],
       where: { userId: session.userId, type: "DEPOSIT", status: "APPROVED", assetSymbol: { not: null } },
@@ -77,6 +55,34 @@ export async function GET() {
       _sum: { pnl: true },
     }),
   ]);
+  const [snap, [deposits, withdrawals, pendingDeposits, conversions, portfolioAssets, closedTradeResults]] = await Promise.all([
+    pricesPromise,
+    holdingsPromise,
+  ]);
+
+  // Older approved deposits pre-date assetSymbol/assetAmount. Repair them once
+  // using their booked USD value and the first available market snapshot so
+  // they remain visible and move with subsequent prices instead of vanishing.
+  void prisma.transaction.findMany({
+    where: {
+      userId: session.userId,
+      type: "DEPOSIT",
+      OR: [{ assetSymbol: null }, { assetAmount: null }],
+    },
+    select: { id: true, amount: true, currency: true, assetSymbol: true },
+  }).then((legacyDeposits) => Promise.all(legacyDeposits.map(async (transaction) => {
+    const parsedSymbol = transaction.assetSymbol?.toUpperCase()
+      || transaction.currency.trim().match(/^([A-Z0-9]{2,10})/i)?.[1]?.toUpperCase();
+    const price = parsedSymbol ? snap.prices[parsedSymbol] : null;
+    if (!parsedSymbol || !price || price <= 0) return;
+    await prisma.transaction.update({
+      where: { id: transaction.id },
+      data: {
+        assetSymbol: parsedSymbol,
+        assetAmount: transaction.amount.toNumber() / price,
+      },
+    });
+  }))).catch((error) => console.error("Legacy holding repair failed:", error));
 
   const externalUnits = new Map<string, number>();
   const externalBook = new Map<string, number>();
@@ -153,6 +159,8 @@ export async function GET() {
       const costBasisUsd = (externalCost.get(symbol) ?? 0) + convertedBasis + (price != null ? uncoveredConvertedUnits * price : 0);
       const changeUsd = usd != null ? usd - costBasisUsd : 0;
       const changePercent = costBasisUsd > 0 ? (changeUsd / costBasisUsd) * 100 : 0;
+      const marketChange24h = Number.isFinite(snap.changes24h[symbol]) ? snap.changes24h[symbol] : 0;
+      const marketChange24hUsd = usd != null ? marketValueChange24h(usd, marketChange24h) : 0;
       const tradePnl = realizedTradePnl.get(symbol) ?? 0;
       return {
         symbol,
@@ -162,7 +170,8 @@ export async function GET() {
         costBasisUsd: Math.round(costBasisUsd * 100) / 100,
         changeUsd: Math.round(changeUsd * 100) / 100,
         changePercent: Math.round(changePercent * 100) / 100,
-        marketChange24h: Math.round((snap.changes24h[symbol] ?? 0) * 100) / 100,
+        marketChange24h: Math.round(marketChange24h * 100) / 100,
+        marketChange24hUsd: Math.round(marketChange24hUsd * 100) / 100,
         externalBookUsd: Math.round((externalBook.get(symbol) ?? 0) * 100) / 100,
         pendingUnits: Number((pending.get(symbol) ?? 0).toFixed(8)),
         realizedTradePnl: Math.round(tradePnl * 100) / 100,
@@ -174,6 +183,8 @@ export async function GET() {
   const totalUsd = holdings.reduce((sum, holding) => sum + (holding.usd ?? 0), 0);
   const totalCostBasisUsd = holdings.reduce((sum, holding) => sum + holding.costBasisUsd, 0);
   const totalChangeUsd = totalUsd - totalCostBasisUsd;
+  const totalMarketChange24hUsd = holdings.reduce((sum, holding) => sum + holding.marketChange24hUsd, 0);
+  const previousHoldingsValue = totalUsd - totalMarketChange24hUsd;
   const externalBookUsd = [...externalBook.values()].reduce((sum, amount) => sum + amount, 0);
 
   return NextResponse.json({
@@ -184,6 +195,10 @@ export async function GET() {
       totalCostBasisUsd: Math.round(totalCostBasisUsd * 100) / 100,
       totalChangeUsd: Math.round(totalChangeUsd * 100) / 100,
       totalChangePercent: totalCostBasisUsd > 0 ? Math.round((totalChangeUsd / totalCostBasisUsd) * 10_000) / 100 : 0,
+      totalMarketChange24hUsd: Math.round(totalMarketChange24hUsd * 100) / 100,
+      totalMarketChange24hPercent: previousHoldingsValue > 0
+        ? Math.round((totalMarketChange24hUsd / previousHoldingsValue) * 10_000) / 100
+        : 0,
       externalBookUsd: Math.round(externalBookUsd * 100) / 100,
       equityAdjustmentUsd: Math.round((totalUsd - externalBookUsd) * 100) / 100,
     },

@@ -309,8 +309,8 @@ export default function DashboardPage() {
           units: u,
           pendingUnits: h.pendingUnits,
           usd: u * p,
-          changePercent: h.changePercent,
-          changeUsd: h.changeUsd,
+          changePercent: h.marketChange24h ?? 0,
+          changeUsd: h.marketChange24hUsd ?? 0,
           realizedTradePnl: h.realizedTradePnl,
         });
       }
@@ -800,18 +800,18 @@ export default function DashboardPage() {
               >
                 {hideBalance ? "••••••" : !balanceLoaded ? "…" : portfolioBalance === 0 ? "$0" : formatMoney(portfolioBalance)}
               </div>
-              {!hideBalance && balanceLoaded && holdingsSummary.totalCostBasisUsd > 0 && (
+              {!hideBalance && balanceLoaded && holdingsSummary.totalUsd > 0 && (
                 <div
                   style={{
                     marginTop: "7px",
-                    color: portfolioChangeUsd >= 0 ? "#01b28b" : "#f84960",
+                    color: portfolioChangeUsd > 0 ? "#01b28b" : portfolioChangeUsd < 0 ? "#f84960" : "rgba(255, 255, 255, 0.55)",
                     fontSize: "12.5px",
                     fontWeight: 600,
                     fontVariantNumeric: "tabular-nums",
                   }}
                 >
-                  {portfolioChangeUsd >= 0 ? "+" : "−"}{formatMoney(Math.abs(portfolioChangeUsd))}
-                  {" "}({portfolioChangePercent >= 0 ? "+" : ""}{portfolioChangePercent.toFixed(2)}%)
+                  24h {portfolioChangeUsd > 0 ? "+" : portfolioChangeUsd < 0 ? "−" : ""}{formatMoney(Math.abs(portfolioChangeUsd))}
+                  {" "}({portfolioChangePercent > 0 ? "+" : ""}{portfolioChangePercent.toFixed(2)}%)
                 </div>
               )}
             </div>
@@ -1123,9 +1123,9 @@ export default function DashboardPage() {
                       </div>
                     )}
                     {asset.usdNum > 0 && (
-                      <div style={{ fontSize: "10.5px", fontWeight: 600, marginTop: 2, color: asset.changePercent >= 0 ? "#01b28b" : "#f84960" }}>
-                        {asset.changeUsd >= 0 ? "+" : "−"}{fmtUsdValue(Math.abs(asset.changeUsd))}
-                        {" "}({asset.changePercent >= 0 ? "+" : ""}{asset.changePercent.toFixed(2)}%)
+                      <div style={{ fontSize: "10.5px", fontWeight: 600, marginTop: 2, color: asset.changePercent > 0 ? "#01b28b" : asset.changePercent < 0 ? "#f84960" : "rgba(255, 255, 255, 0.45)" }}>
+                        24h {asset.changeUsd > 0 ? "+" : asset.changeUsd < 0 ? "−" : ""}{fmtUsdValue(Math.abs(asset.changeUsd))}
+                        {" "}({asset.changePercent > 0 ? "+" : ""}{asset.changePercent.toFixed(2)}%)
                       </div>
                     )}
                     {asset.realizedTradePnl !== 0 && (
@@ -1388,9 +1388,9 @@ export default function DashboardPage() {
                       </div>
                     )}
                     {asset.usdNum > 0 && (
-                      <div style={{ fontSize: "10.5px", fontWeight: 600, marginTop: 2, color: asset.changePercent >= 0 ? "#01b28b" : "#f84960" }}>
-                        {asset.changeUsd >= 0 ? "+" : "−"}{fmtUsdValue(Math.abs(asset.changeUsd))}
-                        {" "}({asset.changePercent >= 0 ? "+" : ""}{asset.changePercent.toFixed(2)}%)
+                      <div style={{ fontSize: "10.5px", fontWeight: 600, marginTop: 2, color: asset.changePercent > 0 ? "#01b28b" : asset.changePercent < 0 ? "#f84960" : "rgba(255, 255, 255, 0.45)" }}>
+                        24h {asset.changeUsd > 0 ? "+" : asset.changeUsd < 0 ? "−" : ""}{fmtUsdValue(Math.abs(asset.changeUsd))}
+                        {" "}({asset.changePercent > 0 ? "+" : ""}{asset.changePercent.toFixed(2)}%)
                       </div>
                     )}
                     {asset.realizedTradePnl !== 0 && (

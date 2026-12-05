@@ -12,6 +12,7 @@ export interface Holding {
   changeUsd: number;
   changePercent: number;
   marketChange24h: number;
+  marketChange24hUsd: number;
   externalBookUsd: number;
   realizedTradePnl: number;
 }
@@ -21,6 +22,8 @@ export interface HoldingsSummary {
   totalCostBasisUsd: number;
   totalChangeUsd: number;
   totalChangePercent: number;
+  totalMarketChange24hUsd: number;
+  totalMarketChange24hPercent: number;
   externalBookUsd: number;
   equityAdjustmentUsd: number;
 }
@@ -30,6 +33,8 @@ const EMPTY_SUMMARY: HoldingsSummary = {
   totalCostBasisUsd: 0,
   totalChangeUsd: 0,
   totalChangePercent: 0,
+  totalMarketChange24hUsd: 0,
+  totalMarketChange24hPercent: 0,
   externalBookUsd: 0,
   equityAdjustmentUsd: 0,
 };
@@ -54,7 +59,7 @@ async function refreshHoldings() {
         const data = await res.json();
         shared = {
           holdings: data.holdings || [],
-          summary: data.summary || EMPTY_SUMMARY,
+          summary: { ...EMPTY_SUMMARY, ...(data.summary || {}) },
           loading: false,
         };
       }
