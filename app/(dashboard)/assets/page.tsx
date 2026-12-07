@@ -106,6 +106,12 @@ export default function AssetsPage() {
   };
 
   const formattedBalance = !balanceLoaded ? "…" : formatMoney(portfolioBalance);
+  const performanceMoney = (value: number) => `$${value.toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: value > 0 && value < 0.01 ? 4 : 2,
+  })}`;
+  const performancePercent = (value: number) =>
+    value.toFixed(Math.abs(value) > 0 && Math.abs(value) < 0.01 ? 4 : 2);
 
   return (
     <div className="assets-page-container">
@@ -135,8 +141,8 @@ export default function AssetsPage() {
             </div>
             {!hideBalance && balanceLoaded && summary.totalCostBasisUsd > 0 && (
               <div className={portfolioChangeUsd > 0 ? "assets-change-positive" : portfolioChangeUsd < 0 ? "assets-change-negative" : "assets-change-neutral"}>
-                {portfolioChangeUsd > 0 ? "+" : portfolioChangeUsd < 0 ? "−" : ""}{formatMoney(Math.abs(portfolioChangeUsd))}
-                {" "}({portfolioChangePercent > 0 ? "+" : ""}{portfolioChangePercent.toFixed(2)}%)
+                {portfolioChangeUsd > 0 ? "+" : portfolioChangeUsd < 0 ? "−" : ""}{performanceMoney(Math.abs(portfolioChangeUsd))}
+                {" "}({portfolioChangePercent > 0 ? "+" : ""}{performancePercent(portfolioChangePercent)}%)
               </div>
             )}
           </div>
@@ -286,7 +292,7 @@ export default function AssetsPage() {
                           </span>
                           {!hideBalance && asset.heldUsd > 0 && (
                             <span className={asset.changePercent > 0 ? "wallet-change-positive" : asset.changePercent < 0 ? "wallet-change-negative" : "wallet-change-neutral"}>
-                              {asset.changePercent > 0 ? "+" : ""}{asset.changePercent.toFixed(2)}%
+                              {asset.changePercent > 0 ? "+" : ""}{performancePercent(asset.changePercent)}%
                             </span>
                           )}
                         </div>

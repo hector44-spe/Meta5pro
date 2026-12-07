@@ -287,6 +287,13 @@ export default function DashboardPage() {
 
   const fmtUsdValue = (n: number) =>
     `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const fmtPerformanceUsd = (n: number) =>
+    `$${n.toLocaleString("en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: n > 0 && n < 0.01 ? 4 : 2,
+    })}`;
+  const fmtPerformancePercent = (n: number) =>
+    n.toFixed(Math.abs(n) > 0 && Math.abs(n) < 0.01 ? 4 : 2);
   const fmtUnitsValue = (n: number, sym: string) =>
     `${n === 0 ? "0.0000" : Number(n.toFixed(8)).toString()} ${sym}`;
 
@@ -820,8 +827,8 @@ export default function DashboardPage() {
                     fontVariantNumeric: "tabular-nums",
                   }}
                 >
-                  {portfolioChangeUsd > 0 ? "+" : portfolioChangeUsd < 0 ? "−" : ""}{formatMoney(Math.abs(portfolioChangeUsd))}
-                  {" "}({portfolioChangePercent > 0 ? "+" : ""}{portfolioChangePercent.toFixed(2)}%)
+                  {portfolioChangeUsd > 0 ? "+" : portfolioChangeUsd < 0 ? "−" : ""}{fmtPerformanceUsd(Math.abs(portfolioChangeUsd))}
+                  {" "}({portfolioChangePercent > 0 ? "+" : ""}{fmtPerformancePercent(portfolioChangePercent)}%)
                 </div>
               )}
             </div>
@@ -1134,8 +1141,8 @@ export default function DashboardPage() {
                     )}
                     {asset.usdNum > 0 && (
                       <div style={{ fontSize: "10.5px", fontWeight: 600, marginTop: 2, color: asset.changePercent > 0 ? "#01b28b" : asset.changePercent < 0 ? "#f84960" : "rgba(255, 255, 255, 0.45)" }}>
-                        {asset.changeUsd > 0 ? "+" : asset.changeUsd < 0 ? "−" : ""}{fmtUsdValue(Math.abs(asset.changeUsd))}
-                        {" "}({asset.changePercent > 0 ? "+" : ""}{asset.changePercent.toFixed(2)}%)
+                        {asset.changeUsd > 0 ? "+" : asset.changeUsd < 0 ? "−" : ""}{fmtPerformanceUsd(Math.abs(asset.changeUsd))}
+                        {" "}({asset.changePercent > 0 ? "+" : ""}{fmtPerformancePercent(asset.changePercent)}%)
                       </div>
                     )}
                     {asset.realizedTradePnl !== 0 && (
@@ -1399,8 +1406,8 @@ export default function DashboardPage() {
                     )}
                     {asset.usdNum > 0 && (
                       <div style={{ fontSize: "10.5px", fontWeight: 600, marginTop: 2, color: asset.changePercent > 0 ? "#01b28b" : asset.changePercent < 0 ? "#f84960" : "rgba(255, 255, 255, 0.45)" }}>
-                        {asset.changeUsd > 0 ? "+" : asset.changeUsd < 0 ? "−" : ""}{fmtUsdValue(Math.abs(asset.changeUsd))}
-                        {" "}({asset.changePercent > 0 ? "+" : ""}{asset.changePercent.toFixed(2)}%)
+                        {asset.changeUsd > 0 ? "+" : asset.changeUsd < 0 ? "−" : ""}{fmtPerformanceUsd(Math.abs(asset.changeUsd))}
+                        {" "}({asset.changePercent > 0 ? "+" : ""}{fmtPerformancePercent(asset.changePercent)}%)
                       </div>
                     )}
                     {asset.realizedTradePnl !== 0 && (

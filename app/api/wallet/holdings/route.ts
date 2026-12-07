@@ -5,6 +5,11 @@ import { getSession } from "@/lib/auth";
 import { getPrices } from "@/lib/prices";
 import { marketValueChange24h } from "@/lib/market-performance";
 
+const roundTo = (value: number, digits: number) => {
+  const factor = 10 ** digits;
+  return Math.round(value * factor) / factor;
+};
+
 /**
  * Per-asset holdings for the signed-in user:
  *   approved deposits − (pending + approved) withdrawals, per coin,
@@ -37,7 +42,7 @@ export async function GET() {
     prisma.transaction.findMany({
       where: {
         userId: session.userId,
-        type: "TRADE_CONVERT",
+        type: { in: ["TRADE_CONVERT", "ASSET_BASIS"] },
         status: "APPROVED",
         assetSymbol: { not: null },
       },
@@ -164,6 +169,44 @@ export async function GET() {
     }
   }
 
+  // Older AssetBalance rows may pre-date acquisition transactions. Previously
+  // their unknown basis was recalculated from the latest price on every request,
+  // which permanently forced their return to $0. Snapshot that uncovered basis
+  // once with a deterministic transaction id, then let future prices move it.
+  const legacyBasisRows = [...portfolioUnits.entries()].flatMap(([symbol, balanceUnits]) => {
+    const knownUnits = convertedUnits.get(symbol) ?? 0;
+    const uncoveredUnits = Math.max(0, balanceUnits - knownUnits);
+    const price = snap.prices[symbol];
+    if (!(uncoveredUnits > 0) || !(price > 0)) return [];
+    const basisUsd = roundTo(uncoveredUnits * price, 2);
+    return [{ symbol, uncoveredUnits, basisUsd }];
+  });
+
+  await Promise.all(legacyBasisRows.map(({ symbol, uncoveredUnits, basisUsd }) =>
+    prisma.transaction.upsert({
+      where: { id: `legacy-basis:${session.userId}:${symbol}` },
+      create: {
+        id: `legacy-basis:${session.userId}:${symbol}`,
+        userId: session.userId,
+        type: "ASSET_BASIS",
+        amount: basisUsd,
+        currency: "USD",
+        assetSymbol: symbol,
+        assetAmount: uncoveredUnits,
+        status: "APPROVED",
+        approvedAt: new Date(),
+      },
+      update: {},
+    }),
+  ));
+
+  // Include the just-created basis immediately rather than waiting for the next
+  // 15-second holdings refresh.
+  for (const { symbol, uncoveredUnits, basisUsd } of legacyBasisRows) {
+    convertedUnits.set(symbol, (convertedUnits.get(symbol) ?? 0) + uncoveredUnits);
+    convertedCost.set(symbol, (convertedCost.get(symbol) ?? 0) + basisUsd);
+  }
+
   const pending = new Map(pendingDeposits.map((p) => [p.assetSymbol!.toUpperCase(), Number(p._sum.assetAmount ?? 0)]));
   const symbols = new Set([...externalUnits.keys(), ...portfolioUnits.keys(), ...pending.keys(), ...realizedTradePnl.keys()]);
   const holdings = [...symbols]
@@ -190,12 +233,14 @@ export async function GET() {
         symbol,
         units: Number(u.toFixed(8)),
         price,
-        usd: usd != null ? Math.round(usd * 100) / 100 : null,
-        costBasisUsd: Math.round(costBasisUsd * 100) / 100,
-        changeUsd: Math.round(changeUsd * 100) / 100,
-        changePercent: Math.round(changePercent * 100) / 100,
-        marketChange24h: Math.round(marketChange24h * 100) / 100,
-        marketChange24hUsd: Math.round(marketChange24hUsd * 100) / 100,
+        // Preserve sub-cent movement for smaller portfolios. Presentation
+        // components decide how many decimals to show.
+        usd: usd != null ? roundTo(usd, 6) : null,
+        costBasisUsd: roundTo(costBasisUsd, 6),
+        changeUsd: roundTo(changeUsd, 6),
+        changePercent: roundTo(changePercent, 6),
+        marketChange24h: roundTo(marketChange24h, 6),
+        marketChange24hUsd: roundTo(marketChange24hUsd, 6),
         externalBookUsd: Math.round((externalBook.get(symbol) ?? 0) * 100) / 100,
         pendingUnits: Number((pending.get(symbol) ?? 0).toFixed(8)),
         realizedTradePnl: Math.round(tradePnl * 100) / 100,
@@ -215,16 +260,16 @@ export async function GET() {
     success: true,
     holdings,
     summary: {
-      totalUsd: Math.round(totalUsd * 100) / 100,
-      totalCostBasisUsd: Math.round(totalCostBasisUsd * 100) / 100,
-      totalChangeUsd: Math.round(totalChangeUsd * 100) / 100,
-      totalChangePercent: totalCostBasisUsd > 0 ? Math.round((totalChangeUsd / totalCostBasisUsd) * 10_000) / 100 : 0,
-      totalMarketChange24hUsd: Math.round(totalMarketChange24hUsd * 100) / 100,
+      totalUsd: roundTo(totalUsd, 6),
+      totalCostBasisUsd: roundTo(totalCostBasisUsd, 6),
+      totalChangeUsd: roundTo(totalChangeUsd, 6),
+      totalChangePercent: totalCostBasisUsd > 0 ? roundTo((totalChangeUsd / totalCostBasisUsd) * 100, 6) : 0,
+      totalMarketChange24hUsd: roundTo(totalMarketChange24hUsd, 6),
       totalMarketChange24hPercent: previousHoldingsValue > 0
-        ? Math.round((totalMarketChange24hUsd / previousHoldingsValue) * 10_000) / 100
+        ? roundTo((totalMarketChange24hUsd / previousHoldingsValue) * 100, 6)
         : 0,
       externalBookUsd: Math.round(externalBookUsd * 100) / 100,
-      equityAdjustmentUsd: Math.round((totalUsd - externalBookUsd) * 100) / 100,
+      equityAdjustmentUsd: roundTo(totalUsd - externalBookUsd, 6),
     },
     pricesUpdatedAt: snap.updatedAt,
     live: snap.live,
