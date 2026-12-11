@@ -4,7 +4,7 @@ import path from "node:path";
 import { prisma } from "@/lib/prisma";
 
 /**
- * Outgoing email through Zoho Mail SMTP.
+ * Outgoing email through Resend HTTPS, Brevo HTTPS, or Zoho Mail SMTP.
  *
  * Env vars:
  *   ZOHO_SMTP_USER      the Zoho mailbox, e.g. support@yourdomain.com
@@ -13,6 +13,8 @@ import { prisma } from "@/lib/prisma";
  *                       smtppro.zoho.com to match your Zoho data centre / plan)
  *   MAIL_FROM           optional display sender, default "<APP_NAME> <ZOHO_SMTP_USER>"
  *   ADMIN_NOTIFY_EMAIL  where admin alerts (new deposits, withdrawals) are sent
+ *   RESEND_API_KEY      recommended HTTPS provider key for Render deployments
+ *   RESEND_FROM         verified sender, e.g. "Meta5VIP <support@meta5vip.com>"
  *
  * If SMTP isn't configured, emails are logged to the server console in development
  * and skipped in production, so the app keeps working without mail.
@@ -20,6 +22,18 @@ import { prisma } from "@/lib/prisma";
 
 let transporter465: Transporter | null = null;
 let transporter587: Transporter | null = null;
+
+function normalizeSender(value?: string): string {
+  const trimmed = value?.trim() || "";
+  if (
+    trimmed.length >= 2
+    && ((trimmed.startsWith('"') && trimmed.endsWith('"'))
+      || (trimmed.startsWith("'") && trimmed.endsWith("'")))
+  ) {
+    return trimmed.slice(1, -1).trim();
+  }
+  return trimmed;
+}
 
 export function mailConfigured(): boolean {
   if (process.env.RESEND_API_KEY?.trim()) return true;
@@ -40,9 +54,11 @@ async function sendViaResend(
   if (!apiKey) return false;
 
   const toList = Array.isArray(to) ? to : [to];
-  const senderUser = process.env.ZOHO_SMTP_USER?.trim() || "support@meta5vip.com";
-  const defaultSender = `"${appName()}" <${senderUser}>`;
-  const senderFrom = from || process.env.MAIL_FROM || defaultSender;
+  const defaultSender = `${appName()} <support@meta5vip.com>`;
+  const senderFrom = normalizeSender(from)
+    || normalizeSender(process.env.RESEND_FROM)
+    || normalizeSender(process.env.MAIL_FROM)
+    || defaultSender;
 
   const payload: Record<string, any> = {
     from: senderFrom,
@@ -75,7 +91,8 @@ async function sendViaResend(
 
     if (!res.ok) {
       const errText = await res.text().catch(() => "");
-      console.error(`[mail:resend] API error ${res.status}: ${errText}`);
+      lastMailError = `Resend API error ${res.status}: ${errText || res.statusText}`;
+      console.error(`[mail:resend] ${lastMailError}`);
       return false;
     }
 
@@ -83,7 +100,8 @@ async function sendViaResend(
     console.info(`[mail:resend] Email dispatched successfully to ${toList.join(", ")} (id: ${data?.id})`);
     return true;
   } catch (err: any) {
-    console.error("[mail:resend] Network error:", err?.message || err);
+    lastMailError = `Resend network error: ${err?.message || String(err)}`;
+    console.error("[mail:resend]", lastMailError);
     return false;
   }
 }

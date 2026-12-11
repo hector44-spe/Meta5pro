@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import crypto from "node:crypto";
 import { z } from "zod";
 import { rateLimited, clientIp } from "@/lib/auth";
-import { sendPasswordResetEmail } from "@/lib/mail";
+import { getLastMailError, sendPasswordResetEmail } from "@/lib/mail";
 
 const forgotSchema = z.object({
   email: z.string().email("Please enter a valid email address"),
@@ -49,9 +49,14 @@ export async function POST(req: Request) {
 
     const resetUrl = `${process.env.APP_URL || ""}/reset-password?token=${token}`;
 
-    // Emailed via Zoho (logged to the console in development if SMTP isn't set).
+    // Keep the public response generic to prevent account enumeration, while
+    // logging a provider-level failure so deployment logs expose false-success
+    // reset requests immediately.
     // Never return the link in the response: anyone could reset any account.
-    await sendPasswordResetEmail(user.email, resetUrl);
+    const delivered = await sendPasswordResetEmail(user.email, resetUrl);
+    if (!delivered) {
+      console.error(`[auth:forgot-password] Reset email delivery failed for user ${user.id}: ${getLastMailError() || "unknown mail provider error"}`);
+    }
 
     return genericOk;
   } catch (error) {
