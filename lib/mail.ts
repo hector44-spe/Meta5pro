@@ -24,7 +24,10 @@ let transporter465: Transporter | null = null;
 let transporter587: Transporter | null = null;
 
 function normalizeSender(value?: string): string {
-  const trimmed = value?.trim() || "";
+  // Header values must never contain CR/LF. Apart from being rejected by
+  // providers such as Resend, allowing them would make header injection
+  // possible when a value comes from deployment configuration.
+  const trimmed = value?.replace(/[\r\n]+/g, " ").trim() || "";
   if (
     trimmed.length >= 2
     && ((trimmed.startsWith('"') && trimmed.endsWith('"'))
@@ -33,6 +36,12 @@ function normalizeSender(value?: string): string {
     return trimmed.slice(1, -1).trim();
   }
   return trimmed;
+}
+
+/** Normalize an email subject into a single RFC-safe header line. */
+function normalizeSubject(value: string): string {
+  return value.replace(/[\r\n]+/g, " ").replace(/\s+/g, " ").trim()
+    || `${appName().replace(/[\r\n]+/g, " ").trim() || "Meta5VIP"} notification`;
 }
 
 export function mailConfigured(): boolean {
@@ -238,28 +247,29 @@ export async function sendMail(
   options?: SendMailOptions,
 ): Promise<boolean> {
   lastMailError = "";
+  const safeSubject = normalizeSubject(subject);
   if (!mailConfigured()) {
     lastMailError = "No mail provider configured (ZOHO_SMTP or RESEND_API_KEY required).";
     if (process.env.NODE_ENV !== "production") {
-      console.info(`[mail:dev] To: ${Array.isArray(to) ? to.join(", ") : to} | Subject: ${subject}\n${html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()}`);
+      console.info(`[mail:dev] To: ${Array.isArray(to) ? to.join(", ") : to} | Subject: ${safeSubject}\n${html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()}`);
     } else {
-      console.warn("[mail] Neither RESEND_API_KEY, BREVO_API_KEY, nor Zoho SMTP configured; email skipped:", subject);
+      console.warn("[mail] Neither RESEND_API_KEY, BREVO_API_KEY, nor Zoho SMTP configured; email skipped:", safeSubject);
     }
     return false;
   }
 
   // 1. Primary HTTPS provider: Resend (Render Free compatible over HTTPS port 443)
   if (process.env.RESEND_API_KEY?.trim()) {
-    const ok = await sendViaResend(to, subject, html, options?.from, options?.attachments);
+    const ok = await sendViaResend(to, safeSubject, html, options?.from, options?.attachments);
     if (ok) return true;
-    console.warn(`[mail] Resend dispatch failed for "${subject}", checking secondary transports...`);
+    console.warn(`[mail] Resend dispatch failed for "${safeSubject}", checking secondary transports...`);
   }
 
   // 2. Secondary HTTPS provider: Brevo (Render Free compatible over HTTPS port 443)
   if (process.env.BREVO_API_KEY?.trim()) {
-    const ok = await sendViaBrevo(to, subject, html, options?.from);
+    const ok = await sendViaBrevo(to, safeSubject, html, options?.from);
     if (ok) return true;
-    console.warn(`[mail] Brevo dispatch failed for "${subject}", checking SMTP...`);
+    console.warn(`[mail] Brevo dispatch failed for "${safeSubject}", checking SMTP...`);
   }
 
   // 3. SMTP provider (Zoho Mail - works when outbound SMTP ports 465/587 are open, e.g. on Render Starter plan)
@@ -267,7 +277,7 @@ export async function sendMail(
   const pass = process.env.ZOHO_SMTP_PASS?.trim() || "";
   if (!user || !pass) {
     lastMailError = "Zoho SMTP credentials not set and HTTPS mail API (RESEND_API_KEY) not provided.";
-    console.warn("[mail] Zoho SMTP not configured and HTTP mail API failed or not provided; email skipped:", subject);
+    console.warn("[mail] Zoho SMTP not configured and HTTP mail API failed or not provided; email skipped:", safeSubject);
     return false;
   }
 
@@ -278,19 +288,19 @@ export async function sendMail(
     await getTransporter(465).sendMail({
       from,
       to,
-      subject,
+      subject: safeSubject,
       html,
       attachments: options?.attachments,
     });
     return true;
   } catch (err: any) {
-    console.warn(`[mail] port 465 send failed for "${subject}", retrying via port 587:`, err?.message || err);
+    console.warn(`[mail] port 465 send failed for "${safeSubject}", retrying via port 587:`, err?.message || err);
     // Fallback attempt on STARTTLS port 587
     try {
       await getTransporter(587).sendMail({
         from,
         to,
-        subject,
+        subject: safeSubject,
         html,
         attachments: options?.attachments,
       });
@@ -298,7 +308,7 @@ export async function sendMail(
     } catch (err587: any) {
       const msg = err587?.message || String(err587);
       lastMailError = `SMTP ports 465 & 587 timed out (${msg}). Render Free blocks outbound SMTP ports 465/587. Upgrade Render instance to Starter or set RESEND_API_KEY.`;
-      console.error(`[mail] send failed on both ports 465 and 587 for "${subject}":`, lastMailError);
+      console.error(`[mail] send failed on both ports 465 and 587 for "${safeSubject}":`, lastMailError);
       return false;
     }
   }
