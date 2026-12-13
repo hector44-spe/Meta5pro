@@ -33,7 +33,7 @@ services:
       - key: NEXT_PUBLIC_APP_URL
         sync: false
       - key: NEXT_PUBLIC_APP_NAME
-        value: Meta Gold 5
+        value: Primegold5
       - key: RESEND_API_KEY
         sync: false
       - key: ZOHO_SMTP_USER

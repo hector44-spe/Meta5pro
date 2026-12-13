@@ -111,7 +111,7 @@ export async function POST(req: Request) {
     // Both helpers contain their own error handling; allSettled also keeps the
     // registration response successful if either notification channel is unavailable.
     const [notifyRes, mailRes] = await Promise.allSettled([
-      notify(user.id, "account", "Welcome to Meta5VIP", "Your account is ready. Make a deposit to get started."),
+      notify(user.id, "account", "Welcome to Primegold5", "Your account is ready. Make a deposit to get started."),
       sendWelcomeEmail(user.email, firstName),
     ]);
     if (notifyRes.status === "rejected") {

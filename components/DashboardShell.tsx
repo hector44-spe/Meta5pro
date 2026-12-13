@@ -187,7 +187,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
     {
       id: "welcome-init",
       sender: "support",
-      text: "Hello! Welcome to Meta Gold 5 Live Support. How can we assist your account or trading today?",
+      text: "Hello! Welcome to Primegold5 Live Support. How can we assist your account or trading today?",
       time: "Just now",
     },
   ]);
@@ -887,7 +887,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
                 <Link href="/" style={{ display: "inline-flex", alignItems: "center" }}>
                   <img
                     src="/dashboard_files/logo.svg"
-                    alt="Meta Gold 5"
+                    alt="Primegold5"
                     style={{ width: "28px", height: "auto" }}
                   />
                 </Link>

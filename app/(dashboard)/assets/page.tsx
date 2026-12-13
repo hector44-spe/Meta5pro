@@ -168,7 +168,7 @@ export default function AssetsPage() {
           <div className="assets-activity-list">
             <div className="assets-activity-item">
               <span className="assets-activity-item-text">
-                Welcome to Meta Gold 5!
+                Welcome to Primegold5!
               </span>
               <span className="assets-activity-item-date">10/11/2026</span>
             </div>

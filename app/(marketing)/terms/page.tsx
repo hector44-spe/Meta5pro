@@ -64,9 +64,9 @@ export default function TermsPage() {
               <p className="legal-module__LIHIkW__legalContentText">
                 This Agreement is entered into by and these Terms & Conditions
                 (hereinafter referred to as the “Agreement”) shall regulate the
-                relationship between Meta Gold 5 LTD, (hereinafter referred to
+                relationship between Primegold5 LTD, (hereinafter referred to
                 as the “Company”), and the user (a natural or legal entity)
-                (hereinafter referred to as the “Client”) of Meta Gold 5
+                (hereinafter referred to as the “Client”) of Primegold5
                 (hereinafter referred as the “Website”). The Client confirms
                 that he/she has read, understood and accepted all information,
                 conditions and terms set out on the Website which are open to be

@@ -179,7 +179,7 @@ function EmptyStateIcon() {
   );
 }
 
-// Color logic extracted from Meta Gold 5
+// Color logic extracted from Primegold5
 function getSignalColor(strength: number) {
   if (strength === 0) {
     return {

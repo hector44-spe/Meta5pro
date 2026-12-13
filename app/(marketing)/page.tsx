@@ -102,7 +102,7 @@ export default function HomePage() {
               className="two-module__iAIncG__lockupSubtext inter-alts stagger-3"
               data-animate="true"
             >
-              Meta Gold 5 blends advanced power with simplicity, offering strong
+              Primegold5 blends advanced power with simplicity, offering strong
               security, 24/7 support, and an intuitive trading platform.
             </p>
             <div
@@ -2581,7 +2581,7 @@ export default function HomePage() {
             <p className="pill-module__qX7Pgq__pillText">Testimonials</p>
           </div>
           <h2 className="section-lockup-module__Aj2JOq__lockupTitle mixed-text">
-            Traders and investors love Meta Gold 5
+            Traders and investors love Primegold5
           </h2>
           <p className="section-lockup-module__Aj2JOq__lockupSubtext">
             Discover what people are saying about us.
@@ -2788,7 +2788,7 @@ export default function HomePage() {
               </svg>
               <div>
                 <p className="one-module__x92xDa__testimonialContent">
-                  Meta Gold 5 has everything you can ask for, I'm super happy it
+                  Primegold5 has everything you can ask for, I'm super happy it
                   has been recommended to me as my first broker
                 </p>
               </div>

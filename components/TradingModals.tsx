@@ -38,7 +38,7 @@ export function LiveChatDialog({ isOpen, onClose }: LiveChatDialogProps) {
   const [messages, setMessages] = useState<Array<{ sender: "agent" | "user"; text: string }>>([
     {
       sender: "agent",
-      text: "Hello! Welcome to Meta Gold Support. How can our financial desk assist you today?",
+      text: "Hello! Welcome to Primegold5 Support. How can our financial desk assist you today?",
     },
   ]);
   const [inputText, setInputText] = useState("");

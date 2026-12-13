@@ -168,7 +168,7 @@ export default function Footer() {
 
           <div className="four-module__98-FTG__socialSectionLinks">
             <p className="four-module__98-FTG__socialSectionLink">
-              &copy; 2017 - 2026 Meta Gold 5 Ltd. All rights reserved
+              &copy; 2017 - 2026 Primegold5 Ltd. All rights reserved
             </p>
             <Link
               className="four-module__98-FTG__socialSectionLink"

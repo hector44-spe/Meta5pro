@@ -241,7 +241,7 @@ export default function AboutPage() {
             </div>
             <div className="mission-module___9g6Sa__contentRight">
               <p className="mission-module___9g6Sa__contentRightText">
-                Welcome to Meta Gold 5, a global online trading firm providing
+                Welcome to Primegold5, a global online trading firm providing
                 24-hour access to a wide range of markets, including crypto,
                 forex, commodities, futures, indices, and stocks, supported by
                 high liquidity, low spreads, mobile trading, and advanced

@@ -45,7 +45,7 @@ export async function POST(req: Request) {
 
     // Generate new secret & QR code
     const secret = generateTotpSecret(20);
-    const otpAuthUri = generateOtpAuthUri(email, secret, "Meta5VIP");
+    const otpAuthUri = generateOtpAuthUri(email, secret, "Primegold5");
     const qrCodeDataUrl = await generateQrCodeDataUrl(otpAuthUri);
 
     // Save temporary secret to user record

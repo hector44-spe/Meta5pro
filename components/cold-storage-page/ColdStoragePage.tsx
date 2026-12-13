@@ -544,7 +544,7 @@ export default function ColdStoragePage() {
                 </div>
               </div>
 
-              {/* MOBILE CARDS VIEW (<= 1000px) - Exact AssetsMobile from MetaGold 5 */}
+              {/* MOBILE CARDS VIEW (<= 1000px) - Exact AssetsMobile from Primegold5 */}
               <div className="cold-storage-mobile-view">
                 <div className="cold-storage-mobile-wrapper">
                   <div className="content_wrapper">

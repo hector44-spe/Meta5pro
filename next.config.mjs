@@ -38,6 +38,7 @@ const csp = [
   .join("; ");
 
 const securityHeaders = [
+  { key: "X-Robots-Tag", value: "noindex" },
   { key: "Content-Security-Policy", value: csp },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },

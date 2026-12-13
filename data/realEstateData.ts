@@ -358,9 +358,9 @@ export const CLOSED_REAL_ESTATE_PROJECTS: RealEstateProject[] = [
 export const REAL_ESTATE_HOW_IT_WORKS = [
   {
     id: 1,
-    title: "How does real estate investing work on Meta Gold 5?",
+    title: "How does real estate investing work on Primegold5?",
     content:
-      "Meta Gold 5 partners with premier institutional sponsors to offer fractional commercial real estate opportunities. Investors can participate in institutional-quality developments, self-storage, life science laboratories, and student housing projects with lower capital requirements than traditional private equity syndications.",
+      "Primegold5 partners with premier institutional sponsors to offer fractional commercial real estate opportunities. Investors can participate in institutional-quality developments, self-storage, life science laboratories, and student housing projects with lower capital requirements than traditional private equity syndications.",
   },
   {
     id: 2,

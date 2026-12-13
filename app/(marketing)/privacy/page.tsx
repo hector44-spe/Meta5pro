@@ -77,7 +77,7 @@ export default function PrivacyPage() {
                 Your privacy is of utmost importance to us and it is our policy
                 to safeguard and respect the confidentiality of information and
                 the privacy of individuals. The following Privacy Policy sets
-                out how Meta Gold 5 collects, uses and manages your personal
+                out how Primegold5 collects, uses and manages your personal
                 information we receive by you or a third party in connection
                 with our provision of services to you or which we collect from
                 your use of our services and/or our website (i.e.,
@@ -85,9 +85,9 @@ export default function PrivacyPage() {
                 applications including, among others, the Client Portal
                 (https://platform.internal/dashboard). This Privacy Policy also informs
                 you of your rights with respect to the processing of your
-                personal information. By using Meta Gold 5's websites, you give
+                personal information. By using Primegold5's websites, you give
                 your consent to the collection and use of personal information
-                by Meta Gold 5 as explained in this Privacy Policy.
+                by Primegold5 as explained in this Privacy Policy.
               </p>
               <p className="legal-module__LIHIkW__legalContentHeader">
                 2. Data Collection
@@ -96,7 +96,7 @@ export default function PrivacyPage() {
                 As part of our daily business operations, we need to collect
                 personal information from our clients and prospective clients in
                 order to provide them with our products and services. When you
-                register for either a demo or a live account with Meta Gold 5,
+                register for either a demo or a live account with Primegold5,
                 we collect your personal information directly from you and
                 indirectly as a result of your relationship with us. By
                 understanding your financial needs, we can treat you fairly as a
@@ -110,14 +110,14 @@ export default function PrivacyPage() {
                 identity and residency such as Passport, National ID, utility
                 bills, bank or credit card statements; Set of corporate
                 documents in case of corporate clients. Please note that if you
-                decide to end the business relationship with Meta Gold 5, we
+                decide to end the business relationship with Primegold5, we
                 must keep your Personal Data on record for the next five years.
               </p>
               <p className="legal-module__LIHIkW__legalContentHeader">
                 3. Use Of Your Personal Data
               </p>
               <p className="legal-module__LIHIkW__legalContentText">
-                Meta Gold 5 shall use your Personal Data for next purposes: To
+                Primegold5 shall use your Personal Data for next purposes: To
                 verify your identity. To ensure that you meet the suitability
                 requirements needed to use our products and services. To manage
                 the account you have with us. To process your transactions from
@@ -125,8 +125,7 @@ export default function PrivacyPage() {
                 institutions. To process your trading orders. To send you
                 information about transaction/post-transaction services. To keep
                 you updated with news on our products, services and any other
-                information relevant to your business relations with Meta Gold
-                5. For website improvement purposes. For the analysis of
+                information relevant to your business relations with Primegold5. For website improvement purposes. For the analysis of
                 statistical data which will help us provide you with better
                 products and services in the future.
               </p>
@@ -146,14 +145,14 @@ export default function PrivacyPage() {
                 browser. We will never share this information with any 3rd
                 party. Cookies are readable only by us and do not contain any
                 personal information nor do they contain account or password
-                information. Meta Gold 5 may set and access Meta Gold 5's
+                information. Primegold5 may set and access Primegold5's
                 cookies on your computer, enabling us to learn which
                 advertisements and promotions bring our visitors or prospective
-                clients to our website. Meta Gold 5 or any of its departments
-                may use cookies in connection with Meta Gold 5 products and
+                clients to our website. Primegold5 or any of its departments
+                may use cookies in connection with Primegold5 products and
                 services to track your activities on our websites. Such
                 information that we collect and share would be anonymous and not
-                personally identifiable. Meta Gold 5 may share usage information
+                personally identifiable. Primegold5 may share usage information
                 about visitors to our websites with reputable advertising
                 companies for the purpose of targeting our Internet banner or
                 video advertisements. All web browsers have settings that allow
@@ -166,11 +165,11 @@ export default function PrivacyPage() {
                 5. The Security Of Your Personal Information
               </p>
               <p className="legal-module__LIHIkW__legalContentText">
-                Meta Gold 5 is committed to safeguarding your Personal Data by
+                Primegold5 is committed to safeguarding your Personal Data by
                 adhering to strict security standards and using the most up to
                 date security technologies. When you open an account with us,
                 you are issued a unique account number, User ID and a password.
-                Only a limited number of Meta Gold 5 employees who have a need
+                Only a limited number of Primegold5 employees who have a need
                 to know this information will have access to your account
                 number, User ID, and password. However, please remember that you
                 are ultimately responsible for maintaining the secrecy of your
@@ -184,15 +183,15 @@ export default function PrivacyPage() {
                 6. Disclosure Of Your Personal Information
               </p>
               <p className="legal-module__LIHIkW__legalContentText">
-                Meta Gold 5 shall not disclose any of its clients’ confidential
+                Primegold5 shall not disclose any of its clients’ confidential
                 information to a third party, except: to extent that it is
                 required to do so pursuant to any applicable laws, rules and/or
                 regulations; if there is a duty to the public to disclose; if
                 our legitimate business interests require disclosure; or at your
                 request or with your consent or to Persons described in this
-                policy. Meta Gold 5 will endeavor to make such disclosures on a
+                policy. Primegold5 will endeavor to make such disclosures on a
                 ‘need-to-know’ basis, unless otherwise instructed by a
-                regulatory authority. Under such circumstances, Meta Gold 5 will
+                regulatory authority. Under such circumstances, Primegold5 will
                 notify the third party regarding the confidential nature of any
                 such information.
               </p>
@@ -250,7 +249,7 @@ export default function PrivacyPage() {
                 9. Modifications
               </p>
               <p className="legal-module__LIHIkW__legalContentText">
-                Meta Gold 5 reserves the right to update or modify this Privacy
+                Primegold5 reserves the right to update or modify this Privacy
                 Policy at any time, without notice, by posting such
                 modifications on this web page. Such modifications will be
                 effective upon posting. You are deemed to consent to such

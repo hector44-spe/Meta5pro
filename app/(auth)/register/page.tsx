@@ -635,7 +635,7 @@ export default function RegisterPage() {
               </div>
 
               <p className={styles.formDisclaimer}>
-                You agree to Meta Gold 5{" "}
+                You agree to Primegold5{" "}
                 <Link
                   href="/terms"
                   className={styles.action}

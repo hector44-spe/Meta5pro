@@ -56,7 +56,7 @@ interface ConnectWalletDrawerProps {
 export default function ConnectWalletDrawer({
   isOpen,
   onClose,
-  siteName = "Meta Gold 5",
+  siteName = "Primegold5",
 }: ConnectWalletDrawerProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [connectedWallets, setConnectedWallets] = useState<{

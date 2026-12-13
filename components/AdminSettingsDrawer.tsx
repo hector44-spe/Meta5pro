@@ -160,10 +160,10 @@ export default function AdminSettingsDrawer({ onClose, onLogout }: { onClose: ()
                 </div>
                 <div className="as-user-info">
                   <div className="as-user-name">
-                    <span>{profile?.fullName || "Meta Gold"}</span>
+                    <span>{profile?.fullName || "Primegold5"}</span>
                     <CheckCircle2 size={15} color="#3b82f6" fill="#3b82f6" stroke="#ffffff" />
                   </div>
-                  <div className="as-user-email">{profile?.email || "support@metagold5.com"}</div>
+                  <div className="as-user-email">{profile?.email || "support@primegold5.com"}</div>
                 </div>
               </div>
 

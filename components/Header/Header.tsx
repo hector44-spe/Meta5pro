@@ -144,7 +144,7 @@ export default function Header() {
         {
           href: "/about",
           title: "About us",
-          description: "About Meta Gold 5",
+          description: "About Primegold5",
           renderIcon: () => (
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -407,7 +407,7 @@ export default function Header() {
                       </span>
                     </button>
 
-                    {/* Exact Meta Gold 5 Dropdown Popup */}
+                    {/* Exact Primegold5 Dropdown Popup */}
                     {isOpen && (
                       <div
                         className="index-module__Im9qRG__Popup"
@@ -984,7 +984,7 @@ export default function Header() {
                       marginTop: "3px",
                     }}
                   >
-                    About Meta Gold 5
+                    About Primegold5
                   </div>
                 </div>
               </Link>

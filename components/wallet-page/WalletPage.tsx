@@ -277,7 +277,7 @@ export default function WalletPage() {
               color: "var(--color-text-secondary, #8c95a0)",
             }}
           >
-            Connect your wallet to enjoy advanced features. Meta Gold 5 supports 500+ exchanges &
+            Connect your wallet to enjoy advanced features. Primegold5 supports 500+ exchanges &
             wallets, NFTs, 10,000+ cryptocurrencies, and 20,000+ DeFi smart contracts.
           </div>
         </div>

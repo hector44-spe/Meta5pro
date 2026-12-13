@@ -19,9 +19,10 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "Meta Gold 5 - Trade With Ease",
+  robots: { index: false },
+  title: "Primegold5 - Trade With Ease",
   description:
-    "Meta Gold 5 blends advanced power with simplicity, offering strong security, 24/7 support, and an intuitive trading platform.",
+    "Primegold5 blends advanced power with simplicity, offering strong security, 24/7 support, and an intuitive trading platform.",
   icons: {
     icon: [
       { url: "/favicon.svg", type: "image/svg+xml" },
@@ -32,7 +33,7 @@ export const metadata: Metadata = {
     apple: "/dashboard_files/logo.svg",
   },
   keywords: [
-    "Meta Gold 5",
+    "Primegold5",
     "crypto trading",
     "portfolio management",
     "copy trading",

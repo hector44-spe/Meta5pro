@@ -110,7 +110,7 @@ export function verifyTotpCode(code: string, secret: string, window = 1): boolea
 /**
  * Generates the standard otpauth URI compatible with Google Authenticator, Authy, etc.
  */
-export function generateOtpAuthUri(email: string, secret: string, issuer = "Meta5VIP"): string {
+export function generateOtpAuthUri(email: string, secret: string, issuer = "Primegold5"): string {
   const label = `${encodeURIComponent(issuer)}:${encodeURIComponent(email)}`;
   return `otpauth://totp/${label}?secret=${secret}&issuer=${encodeURIComponent(issuer)}&algorithm=SHA1&digits=6&period=30`;
 }

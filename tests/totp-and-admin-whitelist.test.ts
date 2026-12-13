@@ -11,14 +11,15 @@ import {
 } from "../lib/totp";
 
 describe("Admin Whitelist Security", () => {
-  it("only permits the two specified admin accounts", () => {
+  it("only permits the specified admin accounts", () => {
     expect(AUTHORIZED_ADMIN_EMAILS).toEqual([
-      "support@meta5vip.com",
+      "support@primegold5.com",
+      "support@meta5vip.com", // Temporary until the support account is migrated.
       "orezimeabed2006@gmail.com",
     ]);
 
-    expect(isAuthorizedAdminEmail("support@meta5vip.com")).toBe(true);
-    expect(isAuthorizedAdminEmail("SUPPORT@META5VIP.COM")).toBe(true);
+    expect(isAuthorizedAdminEmail("support@primegold5.com")).toBe(true);
+    expect(isAuthorizedAdminEmail("SUPPORT@PRIMEGOLD5.COM")).toBe(true);
     expect(isAuthorizedAdminEmail("orezimeabed2006@gmail.com")).toBe(true);
     expect(isAuthorizedAdminEmail("  orezimeabed2006@gmail.com  ")).toBe(true);
 
@@ -51,8 +52,8 @@ describe("2FA TOTP Engine", () => {
 
   it("generates valid otpauth uri and QR code data URL", async () => {
     const secret = generateTotpSecret();
-    const uri = generateOtpAuthUri("support@meta5vip.com", secret);
-    expect(uri).toContain("otpauth://totp/Meta5VIP:support%40meta5vip.com");
+    const uri = generateOtpAuthUri("support@primegold5.com", secret);
+    expect(uri).toContain("otpauth://totp/Primegold5:support%40primegold5.com");
     expect(uri).toContain(`secret=${secret}`);
 
     const qrDataUrl = await generateQrCodeDataUrl(uri);

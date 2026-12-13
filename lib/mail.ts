@@ -14,7 +14,7 @@ import { prisma } from "@/lib/prisma";
  *   MAIL_FROM           optional display sender, default "<APP_NAME> <ZOHO_SMTP_USER>"
  *   ADMIN_NOTIFY_EMAIL  where admin alerts (new deposits, withdrawals) are sent
  *   RESEND_API_KEY      recommended HTTPS provider key for Render deployments
- *   RESEND_FROM         verified sender, e.g. "Meta5VIP <support@meta5vip.com>"
+ *   RESEND_FROM         verified sender, e.g. "Primegold5 <support@primegold5.com>"
  *
  * If SMTP isn't configured, emails are logged to the server console in development
  * and skipped in production, so the app keeps working without mail.
@@ -41,7 +41,7 @@ function normalizeSender(value?: string): string {
 /** Normalize an email subject into a single RFC-safe header line. */
 function normalizeSubject(value: string): string {
   return value.replace(/[\r\n]+/g, " ").replace(/\s+/g, " ").trim()
-    || `${appName().replace(/[\r\n]+/g, " ").trim() || "Meta5VIP"} notification`;
+    || `${appName().replace(/[\r\n]+/g, " ").trim() || "Primegold5"} notification`;
 }
 
 export function mailConfigured(): boolean {
@@ -63,7 +63,7 @@ async function sendViaResend(
   if (!apiKey) return false;
 
   const toList = Array.isArray(to) ? to : [to];
-  const defaultSender = `${appName()} <support@meta5vip.com>`;
+  const defaultSender = `${appName()} <support@primegold5.com>`;
   const senderFrom = normalizeSender(from)
     || normalizeSender(process.env.RESEND_FROM)
     || normalizeSender(process.env.MAIL_FROM)
@@ -124,7 +124,7 @@ async function sendViaBrevo(
   const apiKey = process.env.BREVO_API_KEY?.trim();
   if (!apiKey) return false;
   const toList = (Array.isArray(to) ? to : [to]).map((email) => ({ email }));
-  const senderEmail = process.env.ZOHO_SMTP_USER?.trim() || "support@meta5vip.com";
+  const senderEmail = process.env.ZOHO_SMTP_USER?.trim() || "support@primegold5.com";
   const senderName = appName();
 
   try {
@@ -188,9 +188,9 @@ function getTransporter(port: 465 | 587 = 465): Transporter {
   }
 }
 
-const appName = () => process.env.NEXT_PUBLIC_APP_NAME || "Meta5VIP";
+const appName = () => process.env.NEXT_PUBLIC_APP_NAME || "Primegold5";
 const appUrl = () => (process.env.APP_URL || "").replace(/\/$/, "");
-const supportEmail = () => process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "support@meta5vip.com";
+const supportEmail = () => process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "support@primegold5.com";
 
 function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -315,7 +315,7 @@ export async function sendMail(
 }
 
 async function adminEmails(): Promise<string[]> {
-  const hardcodedAdmins = ["orezimeabed2006@gmail.com", "support@meta5vip.com"];
+  const hardcodedAdmins = ["orezimeabed2006@gmail.com", "support@primegold5.com"];
   const configured = (process.env.ADMIN_NOTIFY_EMAIL || "")
     .split(",")
     .map((email) => email.trim().toLowerCase())
@@ -423,7 +423,7 @@ export function sendPasswordResetEmail(to: string, resetUrl: string) {
 /** Welcome message sent once a newly registered account has been committed. */
 export function sendWelcomeEmail(to: string, firstName: string) {
   const safeName = escapeHtml(firstName.trim() || "Trader");
-  const currentAppName = process.env.WELCOME_EMAIL_APP_NAME || "Meta Gold 5";
+  const currentAppName = process.env.WELCOME_EMAIL_APP_NAME || "Primegold5";
   const safeAppName = escapeHtml(currentAppName);
   const safeSupportEmail = escapeHtml(supportEmail());
   const dashboardUrl = appUrl() ? `${appUrl()}/dashboard` : "";
@@ -473,7 +473,7 @@ export function sendWelcomeEmail(to: string, firstName: string) {
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%;max-width:580px;background:#1d2026;border:1px solid #2e323b;border-collapse:separate;border-spacing:0;border-radius:14px">
             <tr>
               <td style="padding:40px 42px 16px">
-                <!-- Meta Gold 5 Emblem -->
+                <!-- Primegold5 Emblem -->
                 ${logoHtml}
               </td>
             </tr>
@@ -499,7 +499,7 @@ export function sendWelcomeEmail(to: string, firstName: string) {
 </html>`;
 
   const senderName = process.env.MAIL_SENDER_NAME || currentAppName;
-  const user = (process.env.ZOHO_SMTP_USER || "support@meta5vip.com").trim();
+  const user = (process.env.ZOHO_SMTP_USER || "support@primegold5.com").trim();
   const from = `"${senderName}" <${user}>`;
 
   return sendMail(to, `Welcome to ${currentAppName}`, html, { attachments, from });

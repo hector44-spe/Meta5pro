@@ -54,8 +54,8 @@ export default function AuditLogsSection({
 }) {
   const [logs, setLogs] = useState<AuditLogItem[]>([]);
   const [adminAccounts, setAdminAccounts] = useState<AdminAccountItem[]>([]);
-  // Default strictly to support@meta5vip.com (the second admin account)
-  const [selectedAdmin, setSelectedAdmin] = useState<string>("support@meta5vip.com");
+  // Default strictly to support@primegold5.com (the second admin account)
+  const [selectedAdmin, setSelectedAdmin] = useState<string>("support@primegold5.com");
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("ALL");
@@ -219,7 +219,7 @@ export default function AuditLogsSection({
                 <span style={{ color: "#38bdf8", fontWeight: 700 }}>
                   {selectedAdmin === "all" ? "All Admin Accounts" : selectedAdmin}
                 </span>
-                {selectedAdmin === "support@meta5vip.com" && (
+                {selectedAdmin === "support@primegold5.com" && (
                   <span style={{ marginLeft: "6px", fontSize: "11px", color: "#10b981", fontWeight: 600 }}>
                     (Second / Production Admin)
                   </span>
@@ -254,19 +254,19 @@ export default function AuditLogsSection({
           </span>
           <button
             type="button"
-            onClick={() => handleAdminSwitch("support@meta5vip.com")}
+            onClick={() => handleAdminSwitch("support@primegold5.com")}
             className={`${cStyles.adminPill} ${
-              selectedAdmin === "support@meta5vip.com" ? cStyles.adminPillActive : cStyles.adminPillInactive
+              selectedAdmin === "support@primegold5.com" ? cStyles.adminPillActive : cStyles.adminPillInactive
             }`}
           >
             <User size={13} />
-            <span>support@meta5vip.com</span>
+            <span>support@primegold5.com</span>
             <span
               className={`${cStyles.badgeCount} ${
-                selectedAdmin === "support@meta5vip.com" ? cStyles.badgeCountActive : cStyles.badgeCountInactive
+                selectedAdmin === "support@primegold5.com" ? cStyles.badgeCountActive : cStyles.badgeCountInactive
               }`}
             >
-              {adminAccounts.find((a) => a.email === "support@meta5vip.com")?.count ?? 20}
+              {adminAccounts.find((a) => a.email === "support@primegold5.com")?.count ?? 20}
             </span>
           </button>
 
