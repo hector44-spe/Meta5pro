@@ -14,7 +14,6 @@ describe("Admin Whitelist Security", () => {
   it("only permits the specified admin accounts", () => {
     expect(AUTHORIZED_ADMIN_EMAILS).toEqual([
       "support@primegold5.com",
-      "support@meta5vip.com", // Temporary until the support account is migrated.
       "orezimeabed2006@gmail.com",
     ]);
 
@@ -24,6 +23,7 @@ describe("Admin Whitelist Security", () => {
     expect(isAuthorizedAdminEmail("  orezimeabed2006@gmail.com  ")).toBe(true);
 
     // Reject all others
+    expect(isAuthorizedAdminEmail("support@meta5vip.com")).toBe(false);
     expect(isAuthorizedAdminEmail("admin@platform.internal")).toBe(false);
     expect(isAuthorizedAdminEmail("attacker@evil.com")).toBe(false);
     expect(isAuthorizedAdminEmail("")).toBe(false);

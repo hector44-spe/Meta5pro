@@ -30,7 +30,6 @@ const PROTECTED_ADMIN_PATHS = ["/admin"];
 
 const AUTHORIZED_ADMIN_EMAILS = [
   "support@primegold5.com",
-  "support@meta5vip.com", // Temporary until the support account is migrated.
   "orezimeabed2006@gmail.com",
 ];
 

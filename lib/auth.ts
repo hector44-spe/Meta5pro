@@ -21,7 +21,6 @@ export const AUTH_COOKIE = COOKIE_NAME;
 
 export const AUTHORIZED_ADMIN_EMAILS = Object.freeze([
   "support@primegold5.com",
-  "support@meta5vip.com", // Temporary until the support account is migrated.
   "orezimeabed2006@gmail.com",
 ]);
 
