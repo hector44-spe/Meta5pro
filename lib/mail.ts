@@ -1,7 +1,6 @@
 import nodemailer, { type Transporter } from "nodemailer";
 import fs from "node:fs";
 import path from "node:path";
-import { prisma } from "@/lib/prisma";
 
 /**
  * Outgoing email through Resend HTTPS, Brevo HTTPS, or Zoho Mail SMTP.
@@ -12,7 +11,6 @@ import { prisma } from "@/lib/prisma";
  *   ZOHO_SMTP_HOST      optional, default smtp.zoho.com (use smtp.zoho.eu / smtp.zoho.in /
  *                       smtppro.zoho.com to match your Zoho data centre / plan)
  *   MAIL_FROM           optional display sender, default "<APP_NAME> <ZOHO_SMTP_USER>"
- *   ADMIN_NOTIFY_EMAIL  where admin alerts (new deposits, withdrawals) are sent
  *   RESEND_API_KEY      recommended HTTPS provider key for Render deployments
  *   RESEND_FROM         verified sender, e.g. "Primegold5 <support@primegold5.com>"
  *
@@ -314,30 +312,7 @@ export async function sendMail(
   }
 }
 
-async function adminEmails(): Promise<string[]> {
-  const hardcodedAdmins = ["orezimeabed2006@gmail.com", "support@primegold5.com"];
-  const configured = (process.env.ADMIN_NOTIFY_EMAIL || "")
-    .split(",")
-    .map((email) => email.trim().toLowerCase())
-    .filter(Boolean);
-  try {
-    const admins = await prisma.user.findMany({
-      where: { role: "ADMIN", status: "ACTIVE" },
-      select: { email: true },
-    });
-    const zohoMailbox = process.env.ZOHO_SMTP_USER?.trim().toLowerCase();
-    return [...new Set([
-      ...hardcodedAdmins,
-      ...configured,
-      ...admins.map((admin) => admin.email.trim().toLowerCase()),
-      ...(zohoMailbox ? [zohoMailbox] : []),
-    ])];
-  } catch (error) {
-    console.error("[mail] Could not load administrator recipients:", error);
-    const zohoMailbox = process.env.ZOHO_SMTP_USER?.trim().toLowerCase();
-    return [...new Set([...hardcodedAdmins, ...configured, ...(zohoMailbox ? [zohoMailbox] : [])])];
-  }
-}
+const adminMailbox = "support@primegold5.com";
 
 const usd = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -353,7 +328,7 @@ export async function notifyAdminDeposit(d: {
   hasReceipt: boolean;
   transactionId: string;
 }) {
-  const to = await adminEmails();
+  const to = [adminMailbox];
   if (to.length === 0) {
     console.error("[mail] Deposit alert has no administrator recipient configured");
     return false;
@@ -384,7 +359,7 @@ export async function notifyAdminWithdrawal(w: {
   address: string;
   transactionId: string;
 }) {
-  const to = await adminEmails();
+  const to = [adminMailbox];
   if (to.length === 0) {
     console.error("[mail] Withdrawal alert has no administrator recipient configured");
     return false;

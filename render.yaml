@@ -42,8 +42,6 @@ services:
         sync: false
       - key: ZOHO_SMTP_HOST
         value: smtp.zoho.com
-      - key: ADMIN_NOTIFY_EMAIL
-        sync: false
       - key: CLOUDFLARE_R2_ACCOUNT_ID
         sync: false
       - key: CLOUDFLARE_R2_ACCESS_KEY_ID
