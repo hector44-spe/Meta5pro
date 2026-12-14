@@ -98,11 +98,9 @@ export function openLiveSupport(fallback?: () => void) {
 
 export default function ZohoSalesIQ({ user }: ZohoSalesIQProps) {
   useEffect(() => {
-    // Ignore the retired widget even if a deployment still has the old setting.
-    const configured = process.env.NEXT_PUBLIC_ZOHO_SALESIQ_WIDGET_CODE?.trim();
-    const widgetCode = configured && configured !== "siq204029d34d78d2f47da12321a6b674a5a0b6216d2b6e3bc6760c7773daac2ff3"
-      ? configured
-      : "siq5b7a89bd779722cba47d0e138746d212ef6a4e332cf4297f7e7e4ce176d500de";
+    // Use a portal-specific setting so legacy deployments cannot route chats to the old inbox.
+    const widgetCode = process.env.NEXT_PUBLIC_PRIMEGOLD_SALESIQ_WIDGET_CODE?.trim() ||
+      "siqadc789854cf686977b3d98a160f9024f4aac9581f4c42f8ecacd12593513eb86";
 
     if (!widgetCode || typeof window === "undefined") return;
 
