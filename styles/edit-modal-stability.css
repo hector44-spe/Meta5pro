@@ -4,31 +4,7 @@
  * with guaranteed responsiveness and zero cropping when the mobile keyboard opens.
  */
 
-/* 1. Modal Backdrops / Overlays: Pinned to full viewport, scrollable, starting from top */
-html:has(#copy-trade-overlay), body:has(#copy-trade-overlay) {
-  overflow: hidden !important;
-}
-
-#copy-trade-overlay {
-  top: var(--visual-viewport-offset-top, 0px) !important;
-  bottom: auto !important;
-  height: var(--visual-viewport-height, 100dvh) !important;
-  min-height: 0 !important;
-  overflow: hidden !important;
-  justify-content: flex-start !important;
-}
-
-#copy-trade-overlay > .project-edit-modal-dialog {
-  min-height: 0 !important;
-  max-height: 100% !important;
-  overflow-y: auto !important;
-  overflow-anchor: none;
-}
-
-#copy-trade-overlay :is(input, select, textarea) {
-  font-size: 16px !important;
-}
-
+/* 1. Modal overlays follow the area above the keyboard. */
 html body :where(
   .admin_edit_modal_overlay,
   .project-edit-modal-overlay,
@@ -43,13 +19,13 @@ html body :where(
 ):not(.as-backdrop):not(.cards-drawer-overlay):not(.settings-drawer-overlay):not([class*="drawer"]):not([class*="Drawer"]) {
   position: fixed !important;
   inset: 0 !important;
-  top: 0 !important;
+  top: var(--visual-viewport-offset-top, 0px) !important;
   left: 0 !important;
   right: 0 !important;
-  bottom: 0 !important;
+  bottom: auto !important;
   width: 100vw !important;
-  height: 100% !important;
-  min-height: 100% !important;
+  height: var(--visual-viewport-height, 100dvh) !important;
+  min-height: 0 !important;
   padding: max(12px, env(safe-area-inset-top, 0px)) 12px max(32px, env(safe-area-inset-bottom, 0px)) !important;
   display: flex !important;
   flex-direction: column !important;
@@ -111,7 +87,9 @@ html body :where(
   min-width: 0 !important;
   max-width: 560px !important;
   height: auto !important;
-  max-height: calc(100dvh - 32px) !important;
+  min-height: 0 !important;
+  max-height: 100% !important;
+  overflow-anchor: none;
   margin: 0 auto !important;
   overflow-x: hidden !important;
   overflow-y: auto !important;
@@ -537,5 +515,20 @@ html body :where(
 
   html body :where(.admin_modal_actions, .re_admin_modal_actions, [class*="modalActions"]) > * {
     width: 100% !important;
+  }
+}
+
+/* Keep the underlying page in place while an edit form is open. */
+:is(html, body):has(.project-edit-modal-overlay, .admin_edit_modal_overlay, .re_admin_modal_overlay, .request-card-modal-overlay, .dm-backdrop, [class*="modalBackdrop"], [class*="modalOverlay"]) {
+  overflow: hidden !important;
+}
+
+@media (max-width: 768px), (pointer: coarse) {
+  html body :is(input, select, textarea, [contenteditable="true"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]) {
+    font-size: 16px !important;
+  }
+
+  html:focus-within, body:focus-within {
+    scroll-behavior: auto !important;
   }
 }

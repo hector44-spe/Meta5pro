@@ -196,7 +196,8 @@ export default function DashboardShell({ children }: { children: React.ReactNode
 
   useEffect(() => {
     if (!isChatOpen) return;
-    chatMessagesEndRef.current?.scrollIntoView({ block: "end", behavior: "smooth" });
+    const messages = chatMessagesEndRef.current?.parentElement;
+    if (messages) messages.scrollTop = messages.scrollHeight;
   }, [chatMessages, isChatOpen]);
 
   useEffect(() => {

@@ -140,7 +140,7 @@ html body :where(
 .dashboard-page-wrapper { min-width: 0; }
 .dashboard-header-container {
   position: sticky !important;
-  top: var(--visual-viewport-offset-top, 0px) !important;
+  top: 0 !important;
   z-index: 5000 !important;
   display: block !important;
   visibility: visible !important;
@@ -169,7 +169,7 @@ body:has(.dashboard-page-container) {
   .project-referrals-drawer > div { padding-inline: 14px !important; }
   .dashboard-page-container {
     position: fixed !important;
-    inset: 0 !important;
+    inset: var(--visual-viewport-offset-top, 0px) 0 auto !important;
     width: 100vw !important;
     height: var(--dashboard-viewport-height, 100dvh) !important;
   }
