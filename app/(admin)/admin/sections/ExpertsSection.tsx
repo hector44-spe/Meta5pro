@@ -957,6 +957,7 @@ export default function ExpertsSection({
       {copyTrade && typeof document !== "undefined"
         ? createPortal(
             <div
+              id="copy-trade-overlay"
               className={`${styles.modalBackdrop} project-edit-modal-overlay`}
               onClick={(e) => {
                 if (e.target === e.currentTarget && !submitting) {
@@ -971,6 +972,9 @@ export default function ExpertsSection({
               <div
                 className={`${styles.modal} project-edit-modal-dialog`}
                 style={{ width: "100%", maxWidth: "520px", boxSizing: "border-box", padding: "20px" }}
+                role="dialog"
+                aria-modal="true"
+                aria-label="Place Copied Trade"
                 onClick={(event) => event.stopPropagation()}
               >
             <div className={styles.modalHead}>

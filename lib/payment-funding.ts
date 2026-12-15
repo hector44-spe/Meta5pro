@@ -51,7 +51,8 @@ export async function debitPaymentFunding(
 
   // Serialize spending for this user's asset. Approved deposits historically live in
   // Transaction rows, while conversions/admin allocations live in AssetBalance.
-  await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`${userId}:${quote.assetSymbol}`}))`;
+  // Prisma cannot deserialize the lock function's PostgreSQL void return type.
+  await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${`${userId}:${quote.assetSymbol}`}))`;
 
   const canonicalUnits = await getAssetBalance(tx, userId, quote.assetSymbol);
   const [deposits, externalDebits] = await Promise.all([

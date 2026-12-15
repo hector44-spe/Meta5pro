@@ -62,6 +62,23 @@ export default function ViewportMetrics() {
         root.style.setProperty("--dashboard-keyboard-inset", `${keyboardInset}px`);
         root.dataset.keyboardOpen = keyboardOpen ? "true" : "false";
 
+        // This dialog follows the visual viewport. Scroll only its contents.
+        const dialog = document.querySelector<HTMLElement>("#copy-trade-overlay > [role='dialog']");
+        if (dialog) {
+          keyboardWasOpen = false;
+          const field = document.activeElement;
+          if (isEditableElement(field) && dialog.contains(field)) {
+            const bounds = dialog.getBoundingClientRect();
+            const rect = field.getBoundingClientRect();
+            const header = dialog.querySelector("[class*='modalHead']");
+            const top = Math.max(bounds.top, header?.getBoundingClientRect().bottom ?? bounds.top) + 8;
+            const bottom = bounds.bottom - 12;
+            if (rect.bottom > bottom) dialog.scrollTop += rect.bottom - bottom;
+            else if (rect.top < top) dialog.scrollTop -= top - rect.top;
+          }
+          return;
+        }
+
         // When keyboard closes, iOS Safari fails to reset window.scrollY, causing
         // the top navbar to disappear and the bottom of the page to crop.
         if (keyboardWasOpen && !keyboardOpen && window.scrollY !== 0) {
@@ -80,7 +97,7 @@ export default function ViewportMetrics() {
         const modal = target.closest(
           ".project-edit-modal-overlay, [class*='modalBackdrop'], [class*='modalOverlay'], [role='dialog'], .dm-backdrop"
         );
-        if (modal) {
+        if (modal && !target.closest("#copy-trade-overlay")) {
           if (window.scrollY !== 0) {
             window.scrollTo(0, 0);
           }
@@ -97,6 +114,7 @@ export default function ViewportMetrics() {
     };
 
     const handleWindowScroll = () => {
+      if (document.getElementById("copy-trade-overlay")) return;
       if (document.querySelector(".project-edit-modal-overlay, [class*='modalBackdrop'], [class*='modalOverlay'], [role='dialog'], .dm-backdrop")) {
         if (window.scrollY !== 0) {
           window.scrollTo(0, 0);
@@ -105,6 +123,7 @@ export default function ViewportMetrics() {
     };
 
     const handleFocusOut = () => {
+      if (document.getElementById("copy-trade-overlay")) return;
       // Restore window scroll when inputs blur so headers never get scrolled off-screen
       setTimeout(() => {
         if (keyboardWasOpen && !isEditableElement(document.activeElement)) {
