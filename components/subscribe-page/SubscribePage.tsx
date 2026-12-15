@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useDashboard } from "@/components/DashboardShell";
 import CustomConfirmModal, { CustomConfirmState } from "@/components/UI/CustomConfirmModal";
+import PaymentAssetSelect from "@/components/payments/PaymentAssetSelect";
 import "@/styles/subscribe-page.css";
 import "@/styles/admin-edit-modals.css";
 
@@ -382,6 +383,7 @@ export default function SubscribePage() {
   const [inputs, setInputs] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<Record<string, string | null>>({});
   const [submittingPlanId, setSubmittingPlanId] = useState<string | null>(null);
+  const [fundingAsset, setFundingAsset] = useState("USD");
 
   // Success Notification Toast
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -404,9 +406,6 @@ export default function SubscribePage() {
     if (!rawVal || rawVal.trim() === "") return null;
     const num = parseFloat(rawVal);
     if (isNaN(num)) return "Please enter a valid amount";
-    if (num > subscriptionBalance) {
-      return `Amount exceeds current balance of ${formatCurrency(subscriptionBalance)}`;
-    }
     if (num > plan.maximum) {
       return `Maximum plan amount is ${formatCurrency(plan.maximum)}`;
     }
@@ -445,9 +444,7 @@ export default function SubscribePage() {
         body: JSON.stringify({
           planId: plan.id,
           amount: num,
-          planName: plan.name || plan.title,
-          duration: plan.duration,
-          roi: plan.roi,
+          fundingAsset,
         }),
       });
 
@@ -457,6 +454,7 @@ export default function SubscribePage() {
       }
 
       refreshBalance();
+      window.dispatchEvent(new Event("balance-changed"));
       setActivePlan(`${plan.name} plan`);
       if (data.history) {
         setHistoryList(data.history);
@@ -693,6 +691,15 @@ export default function SubscribePage() {
                             <span className="amount_select">
                               <p>USD</p>
                             </span>
+                          </div>
+
+                          <div style={{ marginTop: 12 }}>
+                            <PaymentAssetSelect
+                              value={fundingAsset}
+                              onChange={setFundingAsset}
+                              amountUsd={parseFloat(currentVal) || 0}
+                              cashBalance={subscriptionBalance}
+                            />
                           </div>
 
                           <div className="captions">

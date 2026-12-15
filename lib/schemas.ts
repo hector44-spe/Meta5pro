@@ -15,11 +15,13 @@ export const coldStorageTransferSchema = z.object({
 export const subscriptionPurchaseSchema = z.object({
   planId: z.string().trim().min(1).max(100),
   amount: z.number().positive().max(100_000_000),
+  fundingAsset: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{2,10}$/).default("USD"),
 }).strict();
 
 export const realEstateInvestmentSchema = z.object({
   projectId: z.string().trim().min(1).max(100),
   amount: z.number().positive().max(100_000_000),
+  fundingAsset: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{2,10}$/).default("USD"),
 }).strict();
 
 export const cardRequestSchema = z.object({
@@ -39,6 +41,7 @@ export const cardTopupSchema = z.object({
   action: z.literal("topup"),
   cardId: z.string().min(1),
   amount: z.number().positive().max(1_000_000),
+  fundingAsset: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{2,10}$/).default("USD"),
 }).strict();
 
 export const cardPinSchema = z.object({

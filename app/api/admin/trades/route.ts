@@ -9,6 +9,7 @@ import { getTradeConfig, setTradeConfig, deleteTradeConfig } from "@/lib/trade-c
 import { adminTradeActionSchema } from "@/lib/schemas";
 import { atomic, debitMain, debitAsset, insertTransaction, money, InsufficientFundsError, audit } from "@/lib/ledger";
 import { getVerifiedPrice } from "@/lib/prices";
+import { debitPaymentFunding, PaymentQuoteUnavailableError, quotePaymentFunding } from "@/lib/payment-funding";
 import { getCatalogExperts } from "@/lib/relational-catalogs";
 
 export async function GET() {
@@ -117,37 +118,30 @@ export async function POST(req: Request) {
       if (!livePrice) return NextResponse.json({ error: "A recent verified market price is unavailable" }, { status: 503 });
       const requiredMargin = money(amount / leverage);
       const initialPnl = money(pnl ?? 0);
-      const eligibleSubscribers = activeSubscribers.filter(
-        (user) => user.wallet && Number(user.wallet.mainBalance) >= requiredMargin,
-      );
-      const failed: Array<{ email: string; reason: string }> = activeSubscribers
-        .filter((user) => !user.wallet || Number(user.wallet.mainBalance) < requiredMargin)
-        .map((user) => ({
-          email: user.email,
-          reason: !user.wallet
-            ? "no trading wallet is available"
-            : `available balance is $${Number(user.wallet.mainBalance).toLocaleString("en-US", { minimumFractionDigits: 2 })}`,
-        }));
+      const funding = await quotePaymentFunding(fundingAsset || "USD", requiredMargin);
+      const failed: Array<{ email: string; reason: string }> = [];
 
       // Keep each copier atomic, but do not roll back successful copier accounts
       // because a different account changed balance between validation and debit.
       const created = [];
-      for (const user of eligibleSubscribers) {
+      for (const user of activeSubscribers) {
         try {
           const position = await prisma.$transaction(async (tx) => {
-            await debitMain(tx, user.id, requiredMargin, {
+            await debitPaymentFunding(tx, user.id, funding, {
               referenceType: "COPY_TRADE_CREATE",
               referenceId: expertId,
               counterAccount: "PLATFORM:TRADE_MARGIN",
             });
             const position = await tx.position.create({
-              data: { userId: user.id, symbol: marketSymbol, fundingAsset: fundingAsset || marketSymbol, type, amount, entryPrice: livePrice, leverage, status: "OPEN", pnl: initialPnl },
+              data: { userId: user.id, symbol: marketSymbol, fundingAsset: funding.assetSymbol, type, amount, entryPrice: livePrice, leverage, status: "OPEN", pnl: initialPnl },
             });
             await insertTransaction(tx, {
               userId: user.id,
               type: `TRADE_${type}`,
               amount,
               currency: marketSymbol,
+              assetSymbol: funding.isCash ? undefined : funding.assetSymbol,
+              assetAmount: funding.isCash ? undefined : funding.assetAmount,
               status: "APPROVED",
               txHash: `COPY_ORD_${position.id.slice(0, 8).toUpperCase()}`,
             });
@@ -156,7 +150,7 @@ export async function POST(req: Request) {
                 userId: user.id,
                 kind: "trade",
                 title: "Copied trade opened",
-                body: `${expert.name || "Your expert"} opened a ${type.toLowerCase()} position on ${marketSymbol}. Margin held: $${requiredMargin.toLocaleString("en-US", { minimumFractionDigits: 2 })}.`,
+                body: `${expert.name || "Your expert"} opened a ${type.toLowerCase()} position on ${marketSymbol}. Margin held: $${requiredMargin.toLocaleString("en-US", { minimumFractionDigits: 2 })} from ${funding.assetSymbol}.`,
               },
             });
             return position;
@@ -164,7 +158,7 @@ export async function POST(req: Request) {
           created.push(position);
         } catch (error) {
           const reason = error instanceof InsufficientFundsError
-            ? `available balance is $${error.available.toLocaleString("en-US", { minimumFractionDigits: 2 })}`
+            ? `insufficient ${error.assetSymbol} balance`
             : "the account could not be updated";
           failed.push({ email: user.email, reason });
           console.error("Create copied trade for copier failed:", { userId: user.id, expertId, error });
@@ -359,6 +353,9 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ error: "Invalid action" }, { status: 400 });
   } catch (error) {
+    if (error instanceof PaymentQuoteUnavailableError) {
+      return NextResponse.json({ error: error.message }, { status: 503 });
+    }
     if (error instanceof InsufficientFundsError) {
       return NextResponse.json({ error: "One or more selected accounts have insufficient margin" }, { status: 400 });
     }

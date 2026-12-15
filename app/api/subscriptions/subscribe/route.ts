@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
-import { atomic, debitMain, insertTransaction, money, InsufficientFundsError } from "@/lib/ledger";
+import { atomic, insertTransaction, money, InsufficientFundsError } from "@/lib/ledger";
+import { debitPaymentFunding, PaymentQuoteUnavailableError, quotePaymentFunding } from "@/lib/payment-funding";
 import { notify, fmtUsd } from "@/lib/notify";
 import { subscriptionPurchaseSchema } from "@/lib/schemas";
 
@@ -58,7 +59,7 @@ export async function POST(req: Request) {
     if (!parsed.success) {
       return NextResponse.json({ error: parsed.error.issues[0]?.message || "Invalid subscription" }, { status: 400 });
     }
-    const { planId, amount } = parsed.data;
+    const { planId, amount, fundingAsset } = parsed.data;
     const subAmount = money(amount);
     const plan = await prisma.plan.findUnique({ where: { id: planId } });
     if (!plan || !plan.isActive) {
@@ -70,11 +71,12 @@ export async function POST(req: Request) {
         { status: 400 },
       );
     }
+    const funding = await quotePaymentFunding(fundingAsset, subAmount);
 
     try {
       const { newBalance, investment } = await atomic(async (tx) => {
         // 2. Atomically debit user balance
-        const newBalance = await debitMain(tx, session.userId, subAmount, {
+        const newBalance = await debitPaymentFunding(tx, session.userId, funding, {
           referenceType: "INVESTMENT_SUBSCRIBE",
           referenceId: plan.id,
           counterAccount: `INVESTMENT_PLAN:${plan.id}`,
@@ -100,6 +102,8 @@ export async function POST(req: Request) {
           type: "INVESTMENT_SUBSCRIBE",
           amount: subAmount,
           currency: "USD",
+          assetSymbol: funding.isCash ? undefined : funding.assetSymbol,
+          assetAmount: funding.isCash ? undefined : funding.assetAmount,
           txHash: `SUB_${investment.id.substring(0, 8).toUpperCase()}`,
           status: "APPROVED",
         });
@@ -147,18 +151,22 @@ export async function POST(req: Request) {
 
       return NextResponse.json({
         success: true,
-        message: `Successfully subscribed $${subAmount.toLocaleString()} to ${investment.plan.name}!`,
+        message: `Successfully subscribed $${subAmount.toLocaleString()} to ${investment.plan.name} using ${funding.assetSymbol}!`,
         newBalance,
+        funding,
         subscription: subscriptionItem,
         history,
       });
     } catch (err) {
       if (err instanceof InsufficientFundsError) {
-        return NextResponse.json({ error: "Insufficient wallet balance" }, { status: 400 });
+        return NextResponse.json({ error: `Insufficient ${err.assetSymbol} balance` }, { status: 400 });
       }
       throw err;
     }
   } catch (error: any) {
+    if (error instanceof PaymentQuoteUnavailableError) {
+      return NextResponse.json({ error: error.message }, { status: 503 });
+    }
     console.error("Subscription purchase error:", error);
     return NextResponse.json({ error: error.message || "Failed to subscribe" }, { status: 500 });
   }

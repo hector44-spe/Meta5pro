@@ -2,7 +2,8 @@ export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
-import { atomic, debitMain, insertTransaction, money, InsufficientFundsError } from "@/lib/ledger";
+import { atomic, insertTransaction, money, InsufficientFundsError } from "@/lib/ledger";
+import { debitPaymentFunding, PaymentQuoteUnavailableError, quotePaymentFunding } from "@/lib/payment-funding";
 import { notify, fmtUsd } from "@/lib/notify";
 import { realEstateInvestmentSchema } from "@/lib/schemas";
 import { OPEN_REAL_ESTATE_PROJECTS, type RealEstateProject } from "@/data/realEstateData";
@@ -70,7 +71,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const { projectId, amount } = parsed.data;
+    const { projectId, amount, fundingAsset } = parsed.data;
     const invAmount = money(amount);
     const setting = await prisma.appSetting.findUnique({ where: { key: "real_estate_projects" } });
     const projects = setting && Array.isArray(setting.value)
@@ -84,11 +85,12 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: `Minimum investment is ${fmtUsd(project.minimum)}` }, { status: 400 });
     }
     const durationMonths = projectDurationMonths(project);
+    const funding = await quotePaymentFunding(fundingAsset, invAmount);
 
     try {
       const { investment, newBalance } = await atomic(async (tx) => {
         // 1. Debit wallet
-        const newBalance = await debitMain(tx, session.userId, invAmount, {
+        const newBalance = await debitPaymentFunding(tx, session.userId, funding, {
           referenceType: "REAL_ESTATE_INVEST",
           referenceId: project.id,
           counterAccount: `REAL_ESTATE:${project.id}`,
@@ -115,6 +117,8 @@ export async function POST(req: Request) {
           type: "REAL_ESTATE_INVEST",
           amount: invAmount,
           currency: "USD",
+          assetSymbol: funding.isCash ? undefined : funding.assetSymbol,
+          assetAmount: funding.isCash ? undefined : funding.assetAmount,
           txHash: `RE_${investment.id.substring(0, 8).toUpperCase()}`,
           status: "APPROVED",
         });
@@ -131,7 +135,7 @@ export async function POST(req: Request) {
 
       return NextResponse.json({
         success: true,
-        message: `Successfully invested $${invAmount.toLocaleString()} in ${project.title}!`,
+        message: `Successfully invested $${invAmount.toLocaleString()} in ${project.title} using ${funding.assetSymbol}!`,
         investment: {
           id: investment.id,
           projectId: investment.projectId,
@@ -145,17 +149,21 @@ export async function POST(req: Request) {
           startDate: investment.startDate.toISOString().split("T")[0],
         },
         newBalance,
+        funding,
       });
     } catch (err) {
       if (err instanceof InsufficientFundsError) {
         return NextResponse.json(
-          { error: `Insufficient wallet balance. Required: $${invAmount.toFixed(2)}, Available: $${err.available.toFixed(2)}` },
+          { error: `Insufficient ${err.assetSymbol} balance for this $${invAmount.toFixed(2)} payment` },
           { status: 400 },
         );
       }
       throw err;
     }
   } catch (error) {
+    if (error instanceof PaymentQuoteUnavailableError) {
+      return NextResponse.json({ error: error.message }, { status: 503 });
+    }
     console.error("Real estate investment error:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }

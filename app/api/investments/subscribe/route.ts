@@ -2,13 +2,15 @@ export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
-import { atomic, debitMain, insertTransaction, InsufficientFundsError } from "@/lib/ledger";
+import { atomic, insertTransaction, InsufficientFundsError } from "@/lib/ledger";
+import { debitPaymentFunding, PaymentQuoteUnavailableError, quotePaymentFunding } from "@/lib/payment-funding";
 import { notify, fmtUsd } from "@/lib/notify";
 import { z } from "zod";
 
 const subscribeSchema = z.object({
   planId: z.string().min(1, "Plan selection is required"),
   amount: z.number().positive("Amount must be greater than 0"),
+  fundingAsset: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{2,10}$/).default("USD"),
 });
 
 export async function POST(req: Request) {
@@ -32,7 +34,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const { planId, amount } = parsed.data;
+    const { planId, amount, fundingAsset } = parsed.data;
 
     // 1. Verify plan exists
     const plan = await prisma.plan.findUnique({ where: { id: planId } });
@@ -55,11 +57,16 @@ export async function POST(req: Request) {
         { status: 400 }
       );
     }
+    const funding = await quotePaymentFunding(fundingAsset, amount);
 
     try {
       // 3. Debit, create the investment and record history in one transaction
       const { investment, newBalance } = await atomic(async (tx) => {
-        const newBalance = await debitMain(tx, session.userId, amount);
+        const newBalance = await debitPaymentFunding(tx, session.userId, funding, {
+          referenceType: "INVESTMENT_SUBSCRIBE",
+          referenceId: plan.id,
+          counterAccount: `INVESTMENT_PLAN:${plan.id}`,
+        });
         const investment = await tx.investment.create({
           data: {
             userId: session.userId,
@@ -73,6 +80,8 @@ export async function POST(req: Request) {
           type: "INVESTMENT_SUBSCRIBE",
           amount,
           currency: "USD",
+          assetSymbol: funding.isCash ? undefined : funding.assetSymbol,
+          assetAmount: funding.isCash ? undefined : funding.assetAmount,
           txHash: `STAKE_${investment.id.substring(0, 8).toUpperCase()}`,
           status: "APPROVED",
         });
@@ -83,20 +92,24 @@ export async function POST(req: Request) {
 
       return NextResponse.json({
         success: true,
-        message: `Successfully subscribed $${amount.toLocaleString()} to ${plan.name}! Daily ROI: ${plan.dailyRoiPercentage.toNumber()}%`,
+        message: `Successfully subscribed $${amount.toLocaleString()} to ${plan.name} using ${funding.assetSymbol}! Daily ROI: ${plan.dailyRoiPercentage.toNumber()}%`,
         investment,
         newBalance,
+        funding,
       });
     } catch (e) {
       if (e instanceof InsufficientFundsError) {
         return NextResponse.json(
-          { error: `Insufficient balance. Available: $${e.available.toFixed(2)}, Required: $${amount.toFixed(2)}` },
+          { error: `Insufficient ${e.assetSymbol} balance for this $${amount.toFixed(2)} payment` },
           { status: 400 }
         );
       }
       throw e;
     }
   } catch (error) {
+    if (error instanceof PaymentQuoteUnavailableError) {
+      return NextResponse.json({ error: error.message }, { status: 503 });
+    }
     console.error("Investment subscription error:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }

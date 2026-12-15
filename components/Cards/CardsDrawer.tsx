@@ -3,6 +3,8 @@
 import React, { useState, useEffect } from "react";
 import { ChevronLeft, X, CreditCard, Plus, Eye, EyeOff, Settings, ShieldCheck, Truck, Clock, CheckCircle } from "lucide-react";
 import RequestCardModal, { CardTypeOption } from "./RequestCardModal";
+import PaymentAssetSelect from "@/components/payments/PaymentAssetSelect";
+import { useDashboard } from "@/components/DashboardShell";
 import "@/styles/cards.css";
 
 export interface UserCard {
@@ -48,6 +50,7 @@ function MastercardLogo() {
 }
 
 export default function CardsDrawer({ isOpen, onClose }: CardsDrawerProps) {
+  const { currentBalance, refreshBalance } = useDashboard();
   const [cards, setCards] = useState<UserCard[]>([]);
   const [cardOptions, setCardOptions] = useState<CardTypeOption[]>([]);
   const [loading, setLoading] = useState(true);
@@ -57,6 +60,7 @@ export default function CardsDrawer({ isOpen, onClose }: CardsDrawerProps) {
   const [activeTab, setActiveTab] = useState<"transactions" | "tracker">("transactions");
   const [topUpModalOpen, setTopUpModalOpen] = useState(false);
   const [topUpAmount, setTopUpAmount] = useState("");
+  const [topUpFundingAsset, setTopUpFundingAsset] = useState("USD");
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [changePinValue, setChangePinValue] = useState("");
   const [notification, setNotification] = useState<string | null>(null);
@@ -127,6 +131,7 @@ export default function CardsDrawer({ isOpen, onClose }: CardsDrawerProps) {
           action: "topup",
           cardId: currentCard.id,
           amount: Number(topUpAmount),
+          fundingAsset: topUpFundingAsset,
         }),
       });
       const data = await res.json();
@@ -134,6 +139,9 @@ export default function CardsDrawer({ isOpen, onClose }: CardsDrawerProps) {
         setCards(data.cards);
         setTopUpModalOpen(false);
         setTopUpAmount("");
+        setTopUpFundingAsset("USD");
+        refreshBalance();
+        window.dispatchEvent(new Event("balance-changed"));
         showToast("Funds added to card successfully!");
       }
     } catch (err) {
@@ -595,6 +603,14 @@ export default function CardsDrawer({ isOpen, onClose }: CardsDrawerProps) {
               className="request-card-pin-input"
               style={{ letterSpacing: "normal" }}
             />
+            <div style={{ marginTop: "14px" }}>
+              <PaymentAssetSelect
+                value={topUpFundingAsset}
+                onChange={setTopUpFundingAsset}
+                amountUsd={Number(topUpAmount) || 0}
+                cashBalance={currentBalance}
+              />
+            </div>
             <div className="request-card-footer" style={{ marginTop: "16px" }}>
               <button
                 type="button"

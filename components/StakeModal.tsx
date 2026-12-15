@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { X, TrendingUp, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
 import { useDashboard } from "@/components/DashboardShell";
+import PaymentAssetSelect from "@/components/payments/PaymentAssetSelect";
 
 interface PlanItem {
   id: string;
@@ -29,6 +30,7 @@ export default function StakeModal({ isOpen, onClose, onSuccess }: StakeModalPro
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
+  const [fundingAsset, setFundingAsset] = useState("USD");
 
   useEffect(() => {
     if (isOpen) {
@@ -75,11 +77,6 @@ export default function StakeModal({ isOpen, onClose, onSuccess }: StakeModalPro
       setErrorMsg(`Maximum investment for ${selectedPlan.name} is $${selectedPlan.maxDeposit.toLocaleString()}`);
       return;
     }
-    if (numAmount > currentBalance) {
-      setErrorMsg(`Insufficient funds. Your available balance is $${currentBalance.toLocaleString("en-US", { minimumFractionDigits: 2 })}`);
-      return;
-    }
-
     setSubmitting(true);
     try {
       const res = await fetch("/api/investments/subscribe", {
@@ -88,6 +85,7 @@ export default function StakeModal({ isOpen, onClose, onSuccess }: StakeModalPro
         body: JSON.stringify({
           planId: selectedPlan.id,
           amount: numAmount,
+          fundingAsset,
         }),
       });
       const data = await res.json();
@@ -96,6 +94,7 @@ export default function StakeModal({ isOpen, onClose, onSuccess }: StakeModalPro
       } else {
         setSuccessMsg(data.message);
         if (refreshBalance) refreshBalance();
+        window.dispatchEvent(new Event("balance-changed"));
         if (onSuccess) onSuccess();
         setTimeout(() => {
           onClose();
@@ -288,6 +287,15 @@ export default function StakeModal({ isOpen, onClose, onSuccess }: StakeModalPro
                 USD
               </span>
             </div>
+          </div>
+
+          <div style={{ marginBottom: "16px" }}>
+            <PaymentAssetSelect
+              value={fundingAsset}
+              onChange={setFundingAsset}
+              amountUsd={numAmount}
+              cashBalance={currentBalance}
+            />
           </div>
 
           {/* Projections Card */}

@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import crypto from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { getSession, hashPassword } from "@/lib/auth";
-import { atomic, debitMain, insertTransaction, InsufficientFundsError } from "@/lib/ledger";
+import { atomic, insertTransaction, InsufficientFundsError } from "@/lib/ledger";
+import { debitPaymentFunding, PaymentQuoteUnavailableError, quotePaymentFunding } from "@/lib/payment-funding";
 import { getSettings } from "@/lib/appSettings";
 import { cardPinSchema, cardRequestSchema, cardStatusSchema, cardTopupSchema } from "@/lib/schemas";
 import { encryptSecret } from "@/lib/secret-box";
@@ -269,7 +270,7 @@ export async function POST(req: Request) {
     if (action === "topup") {
       const parsed = cardTopupSchema.safeParse(body);
       if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message || "Invalid top-up" }, { status: 400 });
-      const { cardId, amount } = parsed.data;
+      const { cardId, amount, fundingAsset } = parsed.data;
       const target = await prisma.card.findFirst({
         where: {
           userId: session.userId,
@@ -282,9 +283,10 @@ export async function POST(req: Request) {
       if (target.status !== "active") {
         return NextResponse.json({ error: "Only an active card can be topped up" }, { status: 400 });
       }
+      const funding = await quotePaymentFunding(fundingAsset, amount);
       try {
         await atomic(async (tx) => {
-          await debitMain(tx, session.userId, amount, {
+          await debitPaymentFunding(tx, session.userId, funding, {
             referenceType: "CARD_TOPUP",
             referenceId: target.id,
             counterAccount: `CARD:${target.id}`,
@@ -295,13 +297,15 @@ export async function POST(req: Request) {
             type: "CARD_TOPUP",
             amount,
             currency: "USD",
+            assetSymbol: funding.isCash ? undefined : funding.assetSymbol,
+            assetAmount: funding.isCash ? undefined : funding.assetAmount,
             status: "APPROVED",
             txHash: `CARD_TOPUP_${crypto.randomUUID()}`,
           });
         });
       } catch (error) {
         if (error instanceof InsufficientFundsError) {
-          return NextResponse.json({ error: "Insufficient wallet balance" }, { status: 400 });
+          return NextResponse.json({ error: `Insufficient ${error.assetSymbol} balance` }, { status: 400 });
         }
         throw error;
       }
@@ -366,6 +370,9 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ error: "Invalid action" }, { status: 400 });
   } catch (error: any) {
+    if (error instanceof PaymentQuoteUnavailableError) {
+      return NextResponse.json({ error: error.message }, { status: 503 });
+    }
     console.error("Cards POST error:", error);
     return NextResponse.json({ error: error.message || "Server error" }, { status: 500 });
   }

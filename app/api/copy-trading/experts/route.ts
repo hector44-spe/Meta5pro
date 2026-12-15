@@ -6,6 +6,7 @@ import { getSettings } from "@/lib/appSettings";
 import type { CopyExpert } from "@/types/copy-trading";
 import { normalizeExpertPicture, normalizeExpertPictures } from "@/lib/copy-expert-image";
 import { getCatalogExperts, saveCatalogExpert, setCatalogExpertSubscription } from "@/lib/relational-catalogs";
+import { PaymentQuoteUnavailableError, quotePaymentFunding } from "@/lib/payment-funding";
 
 export const dynamic = "force-dynamic";
 
@@ -162,7 +163,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const { expertId, action } = await req.json();
+    const { expertId, action, fundingAsset = "USD" } = await req.json();
     if (!expertId || !action) {
       return NextResponse.json(
         { error: "Missing expertId or action" },
@@ -194,11 +195,37 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: "User not found" }, { status: 404 });
       }
 
-      const balance = Number(user.wallet?.mainBalance || 0);
-      if (target.minimumStartUp && balance < target.minimumStartUp) {
+      const funding = await quotePaymentFunding(fundingAsset, target.minimumStartUp || 0.01);
+      let available = Number(user.wallet?.mainBalance || 0);
+      if (!funding.isCash) {
+        const [canonical, deposits, debits] = await Promise.all([
+          prisma.assetBalance.findUnique({
+            where: { userId_symbol: { userId: session.userId, symbol: funding.assetSymbol } },
+            select: { amount: true },
+          }),
+          prisma.transaction.aggregate({
+            where: { userId: session.userId, type: "DEPOSIT", status: "APPROVED", assetSymbol: funding.assetSymbol },
+            _sum: { assetAmount: true },
+          }),
+          prisma.transaction.aggregate({
+            where: {
+              userId: session.userId,
+              assetSymbol: funding.assetSymbol,
+              OR: [
+                { type: "WITHDRAWAL", status: { in: ["PENDING", "APPROVED"] } },
+                { type: "ASSET_PAYMENT_DEBIT", status: "APPROVED" },
+              ],
+            },
+            _sum: { assetAmount: true },
+          }),
+        ]);
+        available = Number(canonical?.amount || 0)
+          + Math.max(0, Number(deposits._sum.assetAmount || 0) - Number(debits._sum.assetAmount || 0));
+      }
+      if (target.minimumStartUp && available < funding.assetAmount) {
         return NextResponse.json(
           {
-            error: `Insufficient balance. Minimum startup is $${target.minimumStartUp.toLocaleString()}`,
+            error: `Insufficient ${funding.assetSymbol} value. Minimum startup is $${target.minimumStartUp.toLocaleString()}`,
           },
           { status: 400 }
         );
@@ -229,6 +256,9 @@ export async function POST(req: Request) {
       expert: refreshed,
     });
   } catch (err: any) {
+    if (err instanceof PaymentQuoteUnavailableError) {
+      return NextResponse.json({ error: err.message }, { status: 503 });
+    }
     console.error("Error in copy trading action:", err);
     return NextResponse.json(
       { error: err.message || "Failed to process request" },

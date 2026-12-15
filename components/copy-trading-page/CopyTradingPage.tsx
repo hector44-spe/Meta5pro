@@ -19,6 +19,8 @@ import CustomNotificationBar, { CustomNotificationState } from "@/components/UI/
 import type { CopyExpert } from "@/types/copy-trading";
 import { getExpertPictureFallback } from "@/lib/copy-expert-image";
 import CopyTradingGate from "./CopyTradingGate";
+import PaymentAssetSelect from "@/components/payments/PaymentAssetSelect";
+import { useHoldings } from "@/lib/useHoldings";
 import "@/styles/copy-trading.css";
 
 const EXPERT_VISUAL_CACHE_KEY = "mg5_copy_experts_visual_cache_v1";
@@ -223,6 +225,7 @@ function ExpertCardItem({
 
 export default function CopyTradingPage() {
   const { currentBalance, refreshBalance } = useDashboard();
+  const { holdings } = useHoldings();
 
   const [activeTab, setActiveTab] = useState<"top_experts" | "copying" | "how_it_works">("top_experts");
   const [experts, setExperts] = useState<CopyExpert[]>([]);
@@ -237,6 +240,7 @@ export default function CopyTradingPage() {
 
   // Action states
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
+  const [fundingAsset, setFundingAsset] = useState("USD");
   const [selectedExpertForView, setSelectedExpertForView] = useState<CopyExpert | null>(null);
 
   // Admin Modals
@@ -341,14 +345,16 @@ export default function CopyTradingPage() {
   const handleToggleCopy = async (expert: CopyExpert) => {
     const isCurrentlyCopied = Array.isArray(expert.subscriberList) && expert.subscriberList.includes(userId);
     const action = isCurrentlyCopied ? "cancel" : "copy";
-
-    if (action === "copy") {
-      if (expert.minimumStartUp && currentBalance < expert.minimumStartUp) {
-        showNotification(
-          "error",
-          `Insufficient balance! Minimum startup required is $${expert.minimumStartUp.toLocaleString()}, but your balance is $${currentBalance.toLocaleString()}.`
-        );
-        return;
+    let selectedFundingAsset = fundingAsset;
+    if (
+      action === "copy"
+      && selectedFundingAsset === "USD"
+      && currentBalance < Number(expert.minimumStartUp || 0)
+    ) {
+      const sufficientAsset = holdings.find((holding) => (holding.usd ?? 0) >= Number(expert.minimumStartUp || 0));
+      if (sufficientAsset) {
+        selectedFundingAsset = sufficientAsset.symbol;
+        setFundingAsset(sufficientAsset.symbol);
       }
     }
 
@@ -360,6 +366,7 @@ export default function CopyTradingPage() {
         body: JSON.stringify({
           action,
           expertId: expert.id || expert.ref,
+          fundingAsset: selectedFundingAsset,
         }),
       });
 
@@ -374,6 +381,7 @@ export default function CopyTradingPage() {
       );
       await fetchExperts();
       if (refreshBalance) refreshBalance();
+      window.dispatchEvent(new Event("balance-changed"));
     } catch (err: any) {
       showNotification("error", err.message || "An error occurred");
     } finally {
@@ -729,6 +737,17 @@ export default function CopyTradingPage() {
                 </div>
 
                 <div style={{ marginTop: "auto", paddingTop: "16px" }}>
+                  {!(Array.isArray(selectedExpertForView.subscriberList) && selectedExpertForView.subscriberList.includes(userId)) && (
+                    <div style={{ marginBottom: 14 }}>
+                      <PaymentAssetSelect
+                        value={fundingAsset}
+                        onChange={setFundingAsset}
+                        amountUsd={Number(selectedExpertForView.minimumStartUp || 0)}
+                        cashBalance={currentBalance}
+                        label="Startup funding"
+                      />
+                    </div>
+                  )}
                   {Array.isArray(selectedExpertForView.subscriberList) &&
                   selectedExpertForView.subscriberList.includes(userId) ? (
                     <button

@@ -31,7 +31,14 @@ export async function GET() {
     }),
     prisma.transaction.groupBy({
       by: ["assetSymbol"],
-      where: { userId: session.userId, type: "WITHDRAWAL", status: { in: ["PENDING", "APPROVED"] }, assetSymbol: { not: null } },
+      where: {
+        userId: session.userId,
+        assetSymbol: { not: null },
+        OR: [
+          { type: "WITHDRAWAL", status: { in: ["PENDING", "APPROVED"] } },
+          { type: "ASSET_PAYMENT_DEBIT", status: "APPROVED" },
+        ],
+      },
       _sum: { assetAmount: true, amount: true },
     }),
     prisma.transaction.groupBy({

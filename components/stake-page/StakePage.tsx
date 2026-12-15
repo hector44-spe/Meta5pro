@@ -7,6 +7,7 @@ import { StakingPool, UserStakeRecord } from "@/lib/stakingData";
 import { useDashboard } from "@/components/DashboardShell";
 import { usePrices } from "@/lib/usePrices";
 import { useHoldings } from "@/lib/useHoldings";
+import PaymentAssetSelect from "@/components/payments/PaymentAssetSelect";
 
 export default function StakePage() {
   const router = useRouter();
@@ -34,6 +35,7 @@ export default function StakePage() {
   const [stakeAmount, setStakeAmount] = useState<string>("");
   const [stakeDuration, setStakeDuration] = useState<number>(30);
   const [fundingSource, setFundingSource] = useState<"CASH" | "COIN">("CASH");
+  const [fundingAsset, setFundingAsset] = useState("USD");
   const [stakingSubmitting, setStakingSubmitting] = useState(false);
   const [stakeSuccessMessage, setStakeSuccessMessage] = useState<string | null>(null);
   const [stakeErrorMessage, setStakeErrorMessage] = useState<string | null>(null);
@@ -92,6 +94,7 @@ export default function StakePage() {
     setStakeAmount(String(pool.min));
     setStakeDuration(30);
     setFundingSource("CASH");
+    setFundingAsset("USD");
     setStakeErrorMessage(null);
     setStakeSuccessMessage(null);
   };
@@ -120,20 +123,6 @@ export default function StakePage() {
       return;
     }
 
-    if (fundingSource === "COIN" && userCoinHolding < amountNum) {
-      setStakeErrorMessage(
-        `Insufficient ${selectedPoolForStake.symbol} coin balance. You have ${userCoinHolding} ${selectedPoolForStake.symbol}. Switch to Pay with USD Cash or deposit.`
-      );
-      return;
-    }
-
-    if (fundingSource === "CASH" && userCashBalance < estimatedUsdCost) {
-      setStakeErrorMessage(
-        `Insufficient USD Cash balance. Required: $${estimatedUsdCost.toFixed(2)}, Available: $${userCashBalance.toFixed(2)}. Please deposit funds.`
-      );
-      return;
-    }
-
     setStakingSubmitting(true);
     setStakeErrorMessage(null);
     try {
@@ -144,7 +133,8 @@ export default function StakePage() {
           poolId: selectedPoolForStake.id,
           amount: amountNum,
           durationDays: stakeDuration,
-          fundingSource,
+          fundingSource: fundingAsset === "USD" ? "CASH" : "ASSET",
+          fundingAsset,
         }),
       });
       const data = await res.json();
@@ -676,7 +666,7 @@ export default function StakePage() {
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
                 <button
                   type="button"
-                  onClick={() => setFundingSource("CASH")}
+                  onClick={() => { setFundingSource("CASH"); setFundingAsset("USD"); }}
                   style={{
                     padding: "8px 12px",
                     borderRadius: "8px",
@@ -694,7 +684,7 @@ export default function StakePage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setFundingSource("COIN")}
+                  onClick={() => { setFundingSource("COIN"); setFundingAsset(activePoolSymbol); }}
                   style={{
                     padding: "8px 12px",
                     borderRadius: "8px",
@@ -710,6 +700,15 @@ export default function StakePage() {
                     {userCoinHolding} {selectedPoolForStake.symbol}
                   </div>
                 </button>
+              </div>
+              <div style={{ marginTop: "10px" }}>
+                <PaymentAssetSelect
+                  value={fundingAsset}
+                  onChange={(symbol) => { setFundingAsset(symbol); setFundingSource(symbol === "USD" ? "CASH" : "COIN"); }}
+                  amountUsd={estimatedUsdCost}
+                  cashBalance={userCashBalance}
+                  label="Or choose any wallet asset"
+                />
               </div>
             </div>
 

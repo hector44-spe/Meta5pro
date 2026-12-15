@@ -3,8 +3,9 @@ export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
-import { atomic, debitMain, insertTransaction, money, InsufficientFundsError } from "@/lib/ledger";
+import { atomic, insertTransaction, money, InsufficientFundsError } from "@/lib/ledger";
 import { getVerifiedPrice } from "@/lib/prices";
+import { debitPaymentFunding, PaymentQuoteUnavailableError, quotePaymentFunding } from "@/lib/payment-funding";
 import { notify, fmtUsd, fmtUnits } from "@/lib/notify";
 import { z } from "zod";
 
@@ -13,6 +14,7 @@ const mineSchema = z.object({
   amount: z.coerce.number().positive("Mining amount must be greater than 0"),
   durationDays: z.coerce.number().int().min(1).max(3650).default(30),
   fundingSource: z.enum(["CASH", "ASSET"]).default("CASH"),
+  fundingAsset: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{2,10}$/).optional(),
 });
 
 export async function GET() {
@@ -145,7 +147,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const { poolId, amount, durationDays, fundingSource } = parsed.data;
+    const { poolId, amount, durationDays, fundingSource, fundingAsset } = parsed.data;
 
     const pool = await prisma.miningPool.findUnique({ where: { id: poolId } });
     if (!pool || pool.status !== "ACTIVE") {
@@ -171,30 +173,17 @@ export async function POST(req: Request) {
     }
 
     const usdCost = money(amount * livePrice);
+    const funding = await quotePaymentFunding(fundingAsset || (fundingSource === "ASSET" ? symbol : "USD"), usdCost);
     const roiNum = Number(pool.roi);
     const expectedYieldUsd = (usdCost * (roiNum / 100) * durationDays) / 365;
     const expectedReturnUsd = money(usdCost + expectedYieldUsd);
     const endDate = new Date(Date.now() + durationDays * 86400000);
 
     const contract = await atomic(async (tx) => {
-      if (fundingSource === "ASSET" && symbol !== "USD") {
-        const userAsset = await tx.assetBalance.findUnique({
-          where: { userId_symbol: { userId: session.userId, symbol } },
-        });
-        const currentUnits = Number(userAsset?.amount || 0);
-        if (currentUnits < amount) {
-          throw new InsufficientFundsError(currentUnits);
-        }
-        await tx.assetBalance.update({
-          where: { userId_symbol: { userId: session.userId, symbol } },
-          data: { amount: { decrement: amount } },
-        });
-      } else {
-        await debitMain(tx, session.userId, usdCost, {
-          referenceType: "MINING_SUBSCRIBE",
-          counterAccount: `MINING_POOL:${pool.id}`,
-        });
-      }
+      await debitPaymentFunding(tx, session.userId, funding, {
+        referenceType: "MINING_SUBSCRIBE",
+        counterAccount: `MINING_POOL:${pool.id}`,
+      });
 
       const newContract = await tx.userMining.create({
         data: {
@@ -210,7 +199,7 @@ export async function POST(req: Request) {
           accruedProfitUsd: 0,
           daysRemaining: durationDays,
           status: "ACTIVE",
-          fundingSource,
+          fundingSource: funding.assetSymbol,
           startDate: new Date(),
           endDate,
         },
@@ -221,8 +210,8 @@ export async function POST(req: Request) {
         type: "INVESTMENT_SUBSCRIBE",
         amount: usdCost,
         currency: "USD",
-        assetSymbol: symbol,
-        assetAmount: amount,
+        assetSymbol: funding.isCash ? undefined : funding.assetSymbol,
+        assetAmount: funding.isCash ? undefined : funding.assetAmount,
         txHash: `MIN_${newContract.id.slice(0, 8).toUpperCase()}`,
         status: "APPROVED",
       });
@@ -243,6 +232,9 @@ export async function POST(req: Request) {
       message: `Successfully started mining with ${amount} ${symbol} (${fmtUsd(usdCost)})!`,
     });
   } catch (error) {
+    if (error instanceof PaymentQuoteUnavailableError) {
+      return NextResponse.json({ error: error.message }, { status: 503 });
+    }
     if (error instanceof InsufficientFundsError) {
       return NextResponse.json(
         { error: `Insufficient balance to start mining. Required: $${error.available.toFixed(2)}` },

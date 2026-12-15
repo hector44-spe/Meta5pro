@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { useDashboard } from "@/components/DashboardShell";
 import CustomConfirmModal, { CustomConfirmState } from "@/components/UI/CustomConfirmModal";
+import PaymentAssetSelect from "@/components/payments/PaymentAssetSelect";
 import {
   OPEN_REAL_ESTATE_PROJECTS,
   CLOSED_REAL_ESTATE_PROJECTS,
@@ -97,6 +98,7 @@ export default function RealEstateDashboardPage() {
   const [selectedProjectForInvest, setSelectedProjectForInvest] =
     useState<RealEstateProject | null>(null);
   const [investInput, setInvestInput] = useState<string>("");
+  const [fundingAsset, setFundingAsset] = useState("USD");
   const [investDuration, setInvestDuration] = useState<number>(1); // months
   const [investDurationStr, setInvestDurationStr] = useState<string>("20 days");
   const [isSubmittingInvest, setIsSubmittingInvest] = useState<boolean>(false);
@@ -358,13 +360,6 @@ export default function RealEstateDashboardPage() {
       setInvestError(
         `Minimum investment is $${selectedProjectForInvest.minimum.toLocaleString()}`
       );
-    } else if (num > currentBalance) {
-      setInvestError(
-        `Amount exceeds your available balance ($${currentBalance.toLocaleString(
-          "en-US",
-          { minimumFractionDigits: 2 }
-        )})`
-      );
     } else {
       setInvestError(null);
     }
@@ -379,13 +374,6 @@ export default function RealEstateDashboardPage() {
       );
       return;
     }
-    if (parsedAmount > currentBalance) {
-      setInvestError(
-        `Insufficient available funds. Please deposit into your wallet first.`
-      );
-      return;
-    }
-
     setIsSubmittingInvest(true);
     setInvestError(null);
 
@@ -395,12 +383,8 @@ export default function RealEstateDashboardPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           projectId: selectedProjectForInvest.id,
-          projectTitle: selectedProjectForInvest.title,
-          thumbnail: selectedProjectForInvest.thumbnail,
           amount: parsedAmount,
-          roi: selectedProjectForInvest.roi,
-          strategy: selectedProjectForInvest.strategy,
-          durationMonths: investDuration,
+          fundingAsset,
         }),
       });
 
@@ -428,6 +412,7 @@ export default function RealEstateDashboardPage() {
       setTimeout(() => setToastMessage(null), 5000);
 
       refreshBalance();
+      window.dispatchEvent(new Event("balance-changed"));
     } catch (err: any) {
       setInvestError(err.message || "Failed to complete investment");
     } finally {
@@ -1256,6 +1241,13 @@ export default function RealEstateDashboardPage() {
                 </p>
               )}
             </div>
+
+            <PaymentAssetSelect
+              value={fundingAsset}
+              onChange={setFundingAsset}
+              amountUsd={parsedAmount}
+              cashBalance={currentBalance}
+            />
 
             {/* Field 2: Duration */}
             <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
