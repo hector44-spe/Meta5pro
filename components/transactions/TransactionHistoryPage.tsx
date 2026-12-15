@@ -1,47 +1,14 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useRef, useCallback, useEffect, useMemo, useState } from "react";
 import { Search, CreditCard, ChevronDown, Clock } from "lucide-react";
 import { useDashboard } from "@/components/DashboardShell";
 import "@/styles/transactions-page.css";
+import { formatTransaction, type WalletTransaction } from "./history";
+
+type TransactionItem = ReturnType<typeof formatTransaction>;
 
 type TransactionKind = "DEPOSIT" | "WITHDRAWAL";
-
-interface TransactionItem {
-  id: string;
-  date: string;
-  reference: string;
-  method: string;
-  type: string;
-  amount: string;
-  totalUSD: string;
-  status: string;
-}
-
-interface WalletTransaction {
-  id: string;
-  createdAt: string;
-  txHash?: string | null;
-  currency?: string | null;
-  amount: number | string;
-  status?: string | null;
-  type: string;
-}
-
-const formatTransaction = (transaction: WalletTransaction): TransactionItem => ({
-  id: transaction.id,
-  date: new Date(transaction.createdAt).toLocaleDateString("en-US", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  }),
-  reference: transaction.txHash ? `${transaction.txHash.substring(0, 16)}...` : transaction.id.substring(0, 12),
-  method: transaction.currency || "Crypto",
-  type: "Regular",
-  amount: `${transaction.amount} ${transaction.currency?.split(" ")[0] || "USD"}`,
-  totalUSD: `$${Number(transaction.amount).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
-  status: transaction.status?.toLowerCase() || "pending",
-});
 
 export default function TransactionHistoryPage({ kind }: { kind: TransactionKind }) {
   const { openModal } = useDashboard();
@@ -54,12 +21,15 @@ export default function TransactionHistoryPage({ kind }: { kind: TransactionKind
   const [transactions, setTransactions] = useState<TransactionItem[]>([]);
   const [loading, setLoading] = useState(true);
 
+  const requestVersion = useRef(0);
   const fetchTransactions = useCallback(async (showLoading = true) => {
+    const version = ++requestVersion.current;
     try {
       if (showLoading) setLoading(true);
       const response = await fetch("/api/wallet", { cache: "no-store" });
       if (response.ok) {
         const data = await response.json();
+        if (version !== requestVersion.current) return;
         setTransactions(((data.transactions || []) as WalletTransaction[])
           .filter((transaction) => transaction.type === kind)
           .map(formatTransaction));
@@ -76,14 +46,11 @@ export default function TransactionHistoryPage({ kind }: { kind: TransactionKind
     const handleRefresh = (event?: Event) => {
       if (isDeposit && event instanceof CustomEvent && event.detail?.transaction) {
         const raw = event.detail.transaction as WalletTransaction;
-        const optimistic = formatTransaction({
-          ...raw,
-          id: raw.id || `dep_${Date.now()}`,
-          createdAt: raw.createdAt || new Date().toISOString(),
-          type: "DEPOSIT",
-          status: "pending",
-        });
-        setTransactions((current) => [optimistic, ...current.filter((item) => item.id !== optimistic.id)]);
+        // Ignore older history requests that predate this confirmed submission.
+        requestVersion.current++;
+        const saved = formatTransaction(raw);
+        setTransactions((current) => [saved, ...current.filter((item) => item.id !== saved.id)]);
+        return;
       }
       fetchTransactions(false);
     };

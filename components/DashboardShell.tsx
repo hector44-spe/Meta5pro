@@ -2126,11 +2126,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
         <DepositModal
           isOpen={activeModal === "deposit"}
           onClose={() => setActiveModal(null)}
-          onSuccess={() => {
-            setActiveModal(null);
-            fetchBalance();
-            fetchNotifications();
-          }}
+          onSuccess={() => setActiveModal(null)}
         />
 
         {/* Stake & Yield Modal */}

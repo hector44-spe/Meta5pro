@@ -14,6 +14,7 @@ import {
   Loader2,
 } from "lucide-react";
 import "@/styles/deposit-modal.css";
+import { notifyDepositSubmitted, type WalletTransaction } from "./transactions/history";
 import { usePrices } from "@/lib/usePrices";
 import { compressScreenshot } from "@/lib/image-compress";
 
@@ -382,6 +383,7 @@ export default function DepositModal({
       }
 
       // 2. Submit based on context/payment method
+      let transaction: WalletTransaction | undefined;
       if (context === "default" && paymentMethod !== "CRYPTO") {
         const depositRes = await fetch("/api/wallet/deposit/manual", {
           method: "POST",
@@ -395,6 +397,7 @@ export default function DepositModal({
         });
         const depositData = await depositRes.json();
         if (!depositRes.ok) throw new Error(depositData.error || "Deposit recording failed");
+        transaction = depositData.transaction;
         setReceipt({
           reference: depositData.reference,
           units: numAmount,
@@ -471,6 +474,7 @@ export default function DepositModal({
         });
         const depositData = await depositRes.json();
         if (!depositRes.ok) throw new Error(depositData.error || "Deposit recording failed");
+        transaction = depositData.transaction;
 
         setReceipt({
           reference: depositData.reference,
@@ -482,11 +486,9 @@ export default function DepositModal({
         });
       }
 
-      // Immediately notify global dashboard listeners
-      if (typeof window !== "undefined") {
-        window.dispatchEvent(new Event("balance-changed"));
-        window.dispatchEvent(new Event("notifications-updated"));
-      }
+      // Each event already refreshes both dashboard balances and notifications.
+      if (context === "default") notifyDepositSubmitted(transaction);
+      else window.dispatchEvent(new Event("balance-changed"));
 
       setStep("SUCCESS");
       if (onSuccess) onSuccess();
