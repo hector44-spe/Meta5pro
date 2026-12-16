@@ -65,6 +65,8 @@
   bottom: 0;
   width: var(--a-sidebar);
   height: var(--visual-viewport-height, 100dvh);
+  /* Cap stale viewport measurements during rotation and window resizing. */
+  max-height: 100dvh;
   overflow-y: auto;
   overflow-x: hidden;
   display: flex;
@@ -1461,12 +1463,11 @@
   scrollbar-gutter: stable;
 }
 
-/* The page and backdrop stay still. Only the form scrolls above the keyboard. */
-body:has(.userOverlay) .main {
-  overflow-y: hidden !important;
-}
-.modalBackdrop.userOverlay {
+/* Keep the list's scrolling layer intact when Safari brings up the keyboard.
+   The full-screen portal catches gestures outside the dialog. */
+:root body > .modalBackdrop.userOverlay:has(> .modal[role="dialog"][aria-modal="true"]) {
   overflow: hidden !important;
+  padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right)) !important;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
@@ -1483,10 +1484,20 @@ body:has(.userOverlay) .main {
   overflow-wrap: anywhere;
 }
 @media (max-width: 900px), (pointer: coarse) {
-  .shell:focus-within:has(.main input:focus) {
+  .shell {
     top: var(--visual-viewport-offset-top, 0px);
     height: var(--visual-viewport-height, 100dvh);
     bottom: auto;
+  }
+  body:has(.userOverlay) .shell {
+    top: 0;
+    height: 100dvh;
+  }
+  .main > .sectionWrap {
+    flex: none;
+    padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)) !important;
+    padding-left: max(12px, env(safe-area-inset-left)) !important;
+    padding-right: max(12px, env(safe-area-inset-right)) !important;
   }
   .userOverlay .assetPickerMenu {
     position: static;

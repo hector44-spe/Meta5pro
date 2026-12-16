@@ -48,3 +48,4 @@ raw_pages/
 /data/uploads/
 /public/uploads/
 /.next-build/
+/.next-layout-check/

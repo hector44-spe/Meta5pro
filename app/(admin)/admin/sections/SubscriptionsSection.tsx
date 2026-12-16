@@ -234,7 +234,7 @@ export default function SubscriptionsSection({
           <div>
             <h2>User Subscriptions</h2>
           </div>
-          <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
+          <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap", minWidth: 0, maxWidth: "100%" }}>
             <div className={styles.searchBox}>
               <Search size={15} />
               <input

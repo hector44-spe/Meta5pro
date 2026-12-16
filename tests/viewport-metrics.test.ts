@@ -59,3 +59,29 @@ it("reveals clipped fields inside the dialog and respects subsequent manual scro
   expect(pane.scrollTop).toBe(60);
   expect(win.scrollTo).not.toHaveBeenCalled();
 });
+
+it("keeps keyboard mode during Safari panning without double counting the offset", () => {
+  const { viewport, win, doc } = mount(true);
+  viewport.offsetTop = 350;
+  viewport.dispatchEvent(new Event("scroll"));
+  expect(doc.documentElement.dataset).toMatchObject({ keyboardOpen: "true" });
+  expect(doc.documentElement.style.setProperty).toHaveBeenCalledWith("--app-keyboard-inset", "50px");
+  win.innerWidth = 844;
+  win.innerHeight = viewport.height = 390;
+  viewport.offsetTop = 0;
+  win.dispatchEvent(new Event("resize"));
+  expect(doc.documentElement.dataset).toMatchObject({ keyboardOpen: "false" });
+  expect(win.scrollTo).not.toHaveBeenCalled();
+});
+
+it("brings an offscreen tall editor into the dialog without moving the page", () => {
+  const { doc, pane, win } = mount(true);
+  pane.scrollTop = 0;
+  doc.activeElement!.getBoundingClientRect = () => ({ top: 410, bottom: 810, height: 400 });
+  doc.dispatchEvent(new Event("focusin"));
+  expect(pane.scrollTop).toBe(392);
+  doc.activeElement!.getBoundingClientRect = () => ({ top: -20, bottom: 380, height: 400 });
+  doc.dispatchEvent(new Event("focusin"));
+  expect(pane.scrollTop).toBe(392);
+  expect(win.scrollTo).not.toHaveBeenCalled();
+});

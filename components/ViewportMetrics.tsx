@@ -20,7 +20,12 @@ function revealDialogField(field: HTMLElement) {
     const top = Math.max(bounds.top, header?.getBoundingClientRect().bottom ?? bounds.top) + 8;
     const bottom = bounds.bottom - 12;
     const rect = field.getBoundingClientRect();
-    if (rect.height > bottom - top) return;
+    if (bottom <= top) return;
+    if (rect.height > bottom - top) {
+      // Keep a visible editing area without snapping a partly visible field.
+      if (rect.top >= bottom || rect.bottom <= top) pane.scrollTop += rect.top - top;
+      return;
+    }
     if (rect.bottom > bottom) pane.scrollTop += rect.bottom - bottom;
     else if (rect.top < top) pane.scrollTop -= top - rect.top;
     return;
@@ -60,8 +65,10 @@ export default function ViewportMetrics() {
         const offsetTop = Math.round(viewport?.offsetTop ?? 0);
         const widthChanged = Math.abs(window.innerWidth - stableWidth) > 40;
         const activeInput = isEditableElement(document.activeElement);
-        const possibleInset = Math.max(0, stableHeight - visualHeight - offsetTop);
-        const keyboardOpen = activeInput && possibleInset >= KEYBOARD_THRESHOLD;
+        // Safari can pan the visual viewport while the keyboard stays open.
+        // The pan changes the bottom offset, not how much height was lost.
+        const referenceHeight = widthChanged ? window.innerHeight : stableHeight;
+        const keyboardOpen = activeInput && referenceHeight - visualHeight >= KEYBOARD_THRESHOLD;
 
         if (widthChanged || (!keyboardOpen && visualHeight >= stableHeight - KEYBOARD_THRESHOLD)) {
           stableHeight = window.innerHeight;

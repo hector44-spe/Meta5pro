@@ -139,8 +139,8 @@ export default function ReferralsSection() {
           <p>Loading referral program data...</p>
         </div>
       ) : (
-        <div className={styles.tableCard}>
-          <div className={styles.tableResponsive}>
+        <div className={styles.card}>
+          <div className={styles.tableWrap}>
             <table className={styles.table}>
               <thead>
                 <tr>
