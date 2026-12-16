@@ -54,8 +54,7 @@ export default function AuditLogsSection({
 }) {
   const [logs, setLogs] = useState<AuditLogItem[]>([]);
   const [adminAccounts, setAdminAccounts] = useState<AdminAccountItem[]>([]);
-  // Default strictly to support@primegold5.com (the second admin account)
-  const [selectedAdmin, setSelectedAdmin] = useState<string>("support@primegold5.com");
+  const [selectedAdmin, setSelectedAdmin] = useState<string>("all");
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("ALL");
@@ -219,16 +218,6 @@ export default function AuditLogsSection({
                 <span style={{ color: "#38bdf8", fontWeight: 700 }}>
                   {selectedAdmin === "all" ? "All Admin Accounts" : selectedAdmin}
                 </span>
-                {selectedAdmin === "support@primegold5.com" && (
-                  <span style={{ marginLeft: "6px", fontSize: "11px", color: "#10b981", fontWeight: 600 }}>
-                    (Second / Production Admin)
-                  </span>
-                )}
-                {selectedAdmin === "orezimeabed2006@gmail.com" && (
-                  <span style={{ marginLeft: "6px", fontSize: "11px", color: "#f5a524", fontWeight: 600 }}>
-                    (Developer Test Account)
-                  </span>
-                )}
               </div>
             </div>
           </div>
@@ -252,41 +241,26 @@ export default function AuditLogsSection({
           <span className={cStyles.adminSwitcherLabel}>
             View Admin:
           </span>
-          <button
-            type="button"
-            onClick={() => handleAdminSwitch("support@primegold5.com")}
-            className={`${cStyles.adminPill} ${
-              selectedAdmin === "support@primegold5.com" ? cStyles.adminPillActive : cStyles.adminPillInactive
-            }`}
-          >
-            <User size={13} />
-            <span>support@primegold5.com</span>
-            <span
-              className={`${cStyles.badgeCount} ${
-                selectedAdmin === "support@primegold5.com" ? cStyles.badgeCountActive : cStyles.badgeCountInactive
+          {adminAccounts.map((admin) => (
+            <button
+              type="button"
+              key={admin.id}
+              onClick={() => handleAdminSwitch(admin.email)}
+              className={`${cStyles.adminPill} ${
+                selectedAdmin === admin.email ? cStyles.adminPillActive : cStyles.adminPillInactive
               }`}
             >
-              {adminAccounts.find((a) => a.email === "support@primegold5.com")?.count ?? 20}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleAdminSwitch("orezimeabed2006@gmail.com")}
-            className={`${cStyles.adminPill} ${
-              selectedAdmin === "orezimeabed2006@gmail.com" ? cStyles.adminPillActive : cStyles.adminPillInactive
-            }`}
-          >
-            <User size={13} />
-            <span>orezimeabed2006@gmail.com</span>
-            <span
-              className={`${cStyles.badgeCount} ${
-                selectedAdmin === "orezimeabed2006@gmail.com" ? cStyles.badgeCountActive : cStyles.badgeCountInactive
-              }`}
-            >
-              {adminAccounts.find((a) => a.email === "orezimeabed2006@gmail.com")?.count ?? 1}
-            </span>
-          </button>
+              <User size={13} />
+              <span>{admin.email}</span>
+              <span
+                className={`${cStyles.badgeCount} ${
+                  selectedAdmin === admin.email ? cStyles.badgeCountActive : cStyles.badgeCountInactive
+                }`}
+              >
+                {admin.count}
+              </span>
+            </button>
+          ))}
 
           <button
             type="button"

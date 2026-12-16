@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { atomic, settlePending } from "@/lib/ledger";
+import { withAdminAudit } from "@/lib/admin-audit";
 
 import { CardOption, DEFAULT_CARD_OPTIONS } from "@/lib/cards";
 
@@ -69,7 +70,7 @@ export async function GET() {
   }
 }
 
-export async function POST(req: Request) {
+async function postCards(req: Request) {
   try {
     const session = await getSession();
     if (!session || session.role !== "ADMIN") {
@@ -222,3 +223,5 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: error.message || "Failed action" }, { status: 500 });
   }
 }
+
+export const POST = withAdminAudit("ADMIN_CARDS", postCards);

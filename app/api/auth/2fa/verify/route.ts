@@ -100,6 +100,14 @@ export async function POST(req: Request) {
           })
         : { count: 0 };
       if (consumed.count !== 1) {
+        await prisma.activityLog.create({
+          data: {
+            userId: user.id,
+            action: "ADMIN_2FA_VERIFICATION_FAILED",
+            ipAddress: ip,
+            details: `Failed administrator 2FA verification for ${user.email}`,
+          },
+        }).catch((error) => console.error("Failed to audit 2FA rejection:", error));
         return NextResponse.json(
           { error: "Incorrect authentication code. Please check your app or recovery code." },
           { status: 400 }
@@ -120,6 +128,15 @@ export async function POST(req: Request) {
     }
 
     clearRateLimit(limitKey);
+
+    await prisma.activityLog.create({
+      data: {
+        userId: user.id,
+        action: "ADMIN_LOGIN_SUCCEEDED",
+        ipAddress: ip,
+        details: `Administrator ${user.email} completed 2FA${usedBackup ? " with a recovery code" : ""} and opened an admin session`,
+      },
+    });
 
     // Issue verified admin session
     const fullToken = signToken({

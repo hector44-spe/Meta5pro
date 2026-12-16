@@ -86,6 +86,14 @@ export async function POST(req: Request) {
         select: { tokenVersion: true },
       });
     });
+    await prisma.activityLog.create({
+      data: {
+        userId: user.id,
+        action: "ADMIN_2FA_ACTIVATED",
+        ipAddress: clientIp(req),
+        details: `Administrator ${user.email} activated mandatory 2FA and began an authenticated admin session`,
+      },
+    });
     clearRateLimit(limitKey);
 
     // Issue verified admin session token

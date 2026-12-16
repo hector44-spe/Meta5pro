@@ -4,8 +4,9 @@ import { NextResponse } from "next/server";
 import { getSession, isAuthorizedAdminEmail } from "@/lib/auth";
 import { sendWelcomeEmail, getLastMailError } from "@/lib/mail";
 import { prisma } from "@/lib/prisma";
+import { withAdminAudit } from "@/lib/admin-audit";
 
-export async function POST(
+async function postWelcomeEmail(
   _request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -45,3 +46,5 @@ export async function POST(
     return NextResponse.json({ error: error?.message || "Internal server error" }, { status: 500 });
   }
 }
+
+export const POST = withAdminAudit("ADMIN_USER_WELCOME_EMAIL", postWelcomeEmail);

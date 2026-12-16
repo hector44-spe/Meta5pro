@@ -19,9 +19,17 @@ export function getJwtSecret(): string {
 
 export const AUTH_COOKIE = COOKIE_NAME;
 
+const configuredAdminEmails = (process.env.AUTHORIZED_ADMIN_EMAILS || "")
+  .split(",")
+  .map((email) => email.trim().toLowerCase())
+  .filter(Boolean);
+
 export const AUTHORIZED_ADMIN_EMAILS = Object.freeze([
-  "support@primegold5.com",
-  "orezimeabed2006@gmail.com",
+  ...new Set([
+    "support@primegold5.com",
+    "orezimeabed2006@gmail.com",
+    ...configuredAdminEmails,
+  ]),
 ]);
 
 export function isAuthorizedAdminEmail(email?: string | null): boolean {

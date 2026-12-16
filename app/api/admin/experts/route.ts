@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { normalizeExpertPicture, normalizeExpertPictures } from "@/lib/copy-expert-image";
 import { getCatalogExperts, saveCatalogExpert, setCatalogExpertSubscription } from "@/lib/relational-catalogs";
+import { withAdminAudit } from "@/lib/admin-audit";
 
 export interface AdminExpertCopier {
   id: string;
@@ -186,7 +187,7 @@ export async function GET() {
   }
 }
 
-export async function POST(req: Request) {
+async function postExperts(req: Request) {
   try {
     const session = await getSession();
     if (!session || session.role !== "ADMIN") {
@@ -268,3 +269,5 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: error.message || "Failed action" }, { status: 500 });
   }
 }
+
+export const POST = withAdminAudit("ADMIN_EXPERTS", postExperts);

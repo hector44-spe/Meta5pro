@@ -3,8 +3,9 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { atomic, creditInterest, creditMain, money } from "@/lib/ledger";
+import { withAdminAudit } from "@/lib/admin-audit";
 
-export async function POST(req: Request) {
+async function postInvestmentAccrual(req: Request) {
   try {
     // Allow either Admin browser session OR Bearer CRON_SECRET authorization for scheduled jobs
     const authHeader = req.headers.get("authorization");
@@ -83,3 +84,5 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
+
+export const POST = withAdminAudit("ADMIN_INVESTMENT_ACCRUAL", postInvestmentAccrual);

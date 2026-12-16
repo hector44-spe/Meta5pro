@@ -7,6 +7,7 @@ import type { CopyExpert } from "@/types/copy-trading";
 import { normalizeExpertPicture, normalizeExpertPictures } from "@/lib/copy-expert-image";
 import { getCatalogExperts, saveCatalogExpert, setCatalogExpertSubscription } from "@/lib/relational-catalogs";
 import { PaymentQuoteUnavailableError, quotePaymentFunding } from "@/lib/payment-funding";
+import { withAdminAudit } from "@/lib/admin-audit";
 
 export const dynamic = "force-dynamic";
 
@@ -69,7 +70,7 @@ export async function GET() {
 }
 
 // PUT: Admin save/update or delete an expert
-export async function PUT(req: Request) {
+async function putExpert(req: Request) {
   try {
     const session = await getSession();
     if (!session || session.role !== "ADMIN") {
@@ -152,8 +153,10 @@ export async function PUT(req: Request) {
   }
 }
 
+export const PUT = withAdminAudit("ADMIN_COPY_EXPERTS", putExpert);
+
 // POST: Copy or Cancel copying an expert for the current user
-export async function POST(req: Request) {
+async function postExpertSubscription(req: Request) {
   try {
     const session = await getSession();
     if (!session || !session.userId) {
@@ -266,3 +269,5 @@ export async function POST(req: Request) {
     );
   }
 }
+
+export const POST = withAdminAudit("ADMIN_COPY_SUBSCRIPTIONS", postExpertSubscription);

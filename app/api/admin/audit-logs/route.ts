@@ -51,8 +51,8 @@ export async function GET(request: Request) {
     const search = (searchParams.get("q") || "").trim().toLowerCase();
     const categoryFilter = (searchParams.get("category") || "ALL").toUpperCase();
     
-    // Default specifically to the operational admin account "support@primegold5.com"
-    const requestedAdmin = (searchParams.get("admin") || "support@primegold5.com").trim().toLowerCase();
+    // Show every administrator by default so newly-added support accounts are visible immediately.
+    const requestedAdmin = (searchParams.get("admin") || "all").trim().toLowerCase();
 
     // Fetch all admin accounts to power the admin account switcher
     const adminUsers = await prisma.user.findMany({

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { getCatalogSignals } from "@/lib/relational-catalogs";
+import { withAdminAudit } from "@/lib/admin-audit";
 
 export const dynamic = "force-dynamic";
 
@@ -87,7 +88,7 @@ export async function GET() {
   }
 }
 
-export async function PUT(req: Request) {
+async function putSignal(req: Request) {
   try {
     const session = await getSession();
     if (!session || session.role !== "ADMIN") {
@@ -123,3 +124,5 @@ export async function PUT(req: Request) {
     );
   }
 }
+
+export const PUT = withAdminAudit("ADMIN_SIGNAL_CATALOG", putSignal);

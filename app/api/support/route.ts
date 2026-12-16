@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSession, clientIp, rateLimited } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { withAdminAudit } from "@/lib/admin-audit";
 
 const messageSchema = z.object({
   message: z.string().trim().min(1).max(2_000),
@@ -52,7 +53,7 @@ export async function GET(req: Request) {
   });
 }
 
-export async function POST(req: Request) {
+async function postSupportMessage(req: Request) {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   if (await rateLimited(`support:${clientIp(req)}:${session.userId}`, 20, 60_000)) {
@@ -92,3 +93,5 @@ export async function POST(req: Request) {
   });
   return NextResponse.json({ success: true, message: formatMessage(message) });
 }
+
+export const POST = withAdminAudit("ADMIN_SUPPORT", postSupportMessage);

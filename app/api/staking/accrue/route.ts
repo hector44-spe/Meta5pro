@@ -5,8 +5,9 @@ import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { atomic, creditInterest, creditMain, insertTransaction, money } from "@/lib/ledger";
 import { notify, fmtUsd } from "@/lib/notify";
+import { withAdminAudit } from "@/lib/admin-audit";
 
-export async function POST(req: Request) {
+async function postStakingAccrual(req: Request) {
   try {
     const authHeader = req.headers.get("authorization");
     const cronSecret = process.env.CRON_SECRET;
@@ -112,3 +113,5 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
+
+export const POST = withAdminAudit("ADMIN_STAKING_ACCRUAL", postStakingAccrual);

@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession, hashPassword, verifyPassword, signToken, AUTH_COOKIE, rateLimited } from "@/lib/auth";
 import { notify } from "@/lib/notify";
+import { withAdminAudit } from "@/lib/admin-audit";
 import { z } from "zod";
 
 const passwordSchema = z
@@ -14,7 +15,7 @@ const passwordSchema = z
     message: "New password must be different from the current one",
   });
 
-export async function POST(req: Request) {
+async function postPassword(req: Request) {
   try {
     const session = await getSession();
     if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -73,3 +74,5 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
+
+export const POST = withAdminAudit("ADMIN_ACCOUNT_PASSWORD", postPassword);

@@ -58,6 +58,16 @@ export async function POST(req: Request) {
 
     const valid = await verifyPassword(password, user?.passwordHash ?? DUMMY_PASSWORD_HASH);
     if (!user || !valid) {
+      if (user?.role === "ADMIN" && isAuthorizedAdminEmail(user.email)) {
+        await prisma.activityLog.create({
+          data: {
+            userId: user.id,
+            action: "ADMIN_LOGIN_FAILED",
+            ipAddress: ip,
+            details: `Failed administrator password attempt for ${user.email}`,
+          },
+        }).catch((error) => console.error("Failed to record admin login attempt:", error));
+      }
       return NextResponse.json(
         { error: "Invalid email or password" },
         { status: 401 },
@@ -90,6 +100,14 @@ export async function POST(req: Request) {
           data: { role: "INVESTOR", tokenVersion: { increment: 1 } },
         });
       } else if (user.twoFactorEnabled && user.twoFactorSecret) {
+        await prisma.activityLog.create({
+          data: {
+            userId: user.id,
+            action: "ADMIN_LOGIN_PASSWORD_VERIFIED",
+            ipAddress: ip,
+            details: `Administrator ${user.email} passed password verification; 2FA challenge issued`,
+          },
+        });
         const tempToken = sign2FaTempToken({
           userId: user.id,
           email: user.email,
@@ -103,6 +121,14 @@ export async function POST(req: Request) {
           message: "Two-Factor Authentication required.",
         });
       } else {
+        await prisma.activityLog.create({
+          data: {
+            userId: user.id,
+            action: "ADMIN_LOGIN_PASSWORD_VERIFIED",
+            ipAddress: ip,
+            details: `Administrator ${user.email} passed password verification; mandatory 2FA setup issued`,
+          },
+        });
         const tempToken = sign2FaTempToken({
           userId: user.id,
           email: user.email,

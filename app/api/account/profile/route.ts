@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { notify } from "@/lib/notify";
+import { withAdminAudit } from "@/lib/admin-audit";
 import { z } from "zod";
 
 const profileSchema = z.object({
@@ -29,7 +30,7 @@ export async function GET() {
 }
 
 /** Updates name, phone and country. Email changes are not allowed here. */
-export async function PATCH(req: Request) {
+async function patchProfile(req: Request) {
   try {
     const session = await getSession();
     if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -54,3 +55,5 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
+
+export const PATCH = withAdminAudit("ADMIN_ACCOUNT_PROFILE", patchProfile);

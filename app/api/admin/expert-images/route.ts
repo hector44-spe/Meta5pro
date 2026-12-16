@@ -5,6 +5,7 @@ import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { randomUUID } from "crypto";
 import { deleteMediaObject, isCloudflareR2Configured, putMediaObject } from "@/lib/cloudflare-r2";
+import { withAdminAudit } from "@/lib/admin-audit";
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
@@ -15,7 +16,7 @@ function sniffImage(buf: Buffer): "image/png" | "image/jpeg" | "image/webp" | nu
   return null;
 }
 
-export async function POST(req: Request) {
+async function postExpertImage(req: Request) {
   try {
     const session = await getSession();
     if (!session || session.role !== "ADMIN") {
@@ -60,3 +61,5 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Image upload failed" }, { status: 500 });
   }
 }
+
+export const POST = withAdminAudit("ADMIN_EXPERT_IMAGES", postExpertImage);

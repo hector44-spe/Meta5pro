@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { generateReferralCode, UserReferralData } from "@/lib/referralData";
+import { withAdminAudit } from "@/lib/admin-audit";
 
 export async function GET() {
   try {
@@ -58,7 +59,7 @@ export async function GET() {
   }
 }
 
-export async function POST(req: Request) {
+async function postReferrals(req: Request) {
   try {
     const session = await getSession();
     if (!session || session.role !== "ADMIN") {
@@ -96,3 +97,5 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Failed to update referral" }, { status: 500 });
   }
 }
+
+export const POST = withAdminAudit("ADMIN_REFERRALS", postReferrals);

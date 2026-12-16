@@ -7,6 +7,7 @@ import { getSession } from "@/lib/auth";
 import { getCatalogSignals } from "@/lib/relational-catalogs";
 import { atomic, settlePending } from "@/lib/ledger";
 import { notify } from "@/lib/notify";
+import { withAdminAudit } from "@/lib/admin-audit";
 
 export interface AdminSignalPurchase {
   id: string;
@@ -89,7 +90,7 @@ export async function GET() {
   }
 }
 
-export async function POST(req: Request) {
+async function postSignals(req: Request) {
   try {
     const session = await getSession();
     if (!session || session.role !== "ADMIN") {
@@ -192,3 +193,5 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: error.message || "Failed action" }, { status: 500 });
   }
 }
+
+export const POST = withAdminAudit("ADMIN_SIGNALS", postSignals);

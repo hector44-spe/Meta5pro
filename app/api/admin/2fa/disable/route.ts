@@ -2,8 +2,9 @@ export const dynamic = "force-dynamic";
 
 import { NextResponse } from "next/server";
 import { getSession, isAuthorizedAdminEmail } from "@/lib/auth";
+import { withAdminAudit } from "@/lib/admin-audit";
 
-export async function POST() {
+async function postDisable2fa(_req: Request) {
   try {
     const session = await getSession();
     if (!session || session.role !== "ADMIN" || !isAuthorizedAdminEmail(session.email)) {
@@ -19,3 +20,5 @@ export async function POST() {
     return NextResponse.json({ error: "Failed to disable 2FA" }, { status: 500 });
   }
 }
+
+export const POST = withAdminAudit("ADMIN_SECURITY", postDisable2fa);
