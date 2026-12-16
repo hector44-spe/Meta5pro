@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState, Suspense } from "react";
+import { createPortal } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
@@ -1705,8 +1706,8 @@ function UsersSection({
         )}
       </section>
 
-      {selected && (
-        <div className={`${styles.modalBackdrop} project-edit-modal-overlay`} onClick={() => !busy && setSelected(null)}>
+      {selected && createPortal(
+        <div className={`${styles.modalBackdrop} project-edit-modal-overlay ${styles.userOverlay}`} onClick={() => !busy && setSelected(null)}>
           <form className={`${styles.modal} project-edit-modal-dialog`} role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()} onSubmit={submitAdjust}>
             <div className={styles.modalHead}>
               <h2>Adjust balance</h2>
@@ -1742,7 +1743,7 @@ function UsersSection({
                     <div className={styles.assetPickerMenu}>
                       <div className={styles.assetPickerSearch}>
                         <Search size={15} />
-                        <input autoFocus value={assetSearch} onChange={(e) => setAssetSearch(e.target.value)} placeholder="Search asset name or symbol" aria-label="Search assets" />
+                        <input value={assetSearch} onChange={(e) => setAssetSearch(e.target.value)} placeholder="Search asset name or symbol" aria-label="Search assets" />
                       </div>
                       <div className={styles.assetPickerOptions} role="listbox" aria-label="Assets">
                         {filteredAssetOptions.length === 0 ? (
@@ -1799,11 +1800,12 @@ function UsersSection({
               </button>
             </div>
           </form>
-        </div>
+        </div>,
+        document.body
       )}
 
-      {notifyUser && (
-        <div className={styles.modalBackdrop} onClick={() => !notifyBusy && setNotifyUser(null)}>
+      {notifyUser && createPortal(
+        <div className={`${styles.modalBackdrop} ${styles.userOverlay}`} onClick={() => !notifyBusy && setNotifyUser(null)}>
           <form className={styles.modal} role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()} onSubmit={submitNotify}>
             <div className={styles.modalHead}>
               <h2>Send notification</h2>
@@ -1862,11 +1864,12 @@ function UsersSection({
               </button>
             </div>
           </form>
-        </div>
+        </div>,
+        document.body
       )}
 
-      {codeUser && (
-        <div className={styles.modalBackdrop} onClick={() => !codeBusy && setCodeUser(null)}>
+      {codeUser && createPortal(
+        <div className={`${styles.modalBackdrop} ${styles.userOverlay}`} onClick={() => !codeBusy && setCodeUser(null)}>
           <div className={styles.modal} role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
             <div className={styles.modalHead}>
               <h2>User withdrawal code</h2>
@@ -1930,7 +1933,8 @@ function UsersSection({
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       <CustomConfirmModal

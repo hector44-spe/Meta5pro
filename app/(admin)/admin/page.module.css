@@ -2,7 +2,8 @@
    Admin panel — sidebar layout
    ===================================================================== */
 
-.shell {
+.shell,
+.userOverlay {
   --a-bg: #07090c;
   --a-panel: #0e1116;
   --a-card: #12161c;
@@ -19,14 +20,19 @@
   --a-purple: #a78bfa;
   --a-sidebar: 248px;
 
-  height: var(--visual-viewport-height, 100dvh);
+  color: var(--a-text);
+  font-size: 14px;
+}
+
+.shell {
+  /* Keep the list at the layout viewport size while a dialog owns the keyboard. */
+  position: fixed;
+  inset: 0;
+  height: auto;
   min-height: 0;
   width: 100%;
   max-width: 100vw;
   background: var(--a-bg);
-  color: var(--a-text);
-  font-size: 14px;
-  position: relative;
   overflow: hidden;
   box-sizing: border-box;
 }
@@ -1450,7 +1456,46 @@
   overflow-y: auto !important;
   overflow-x: hidden !important;
   overscroll-behavior-y: contain;
-  scroll-behavior: smooth;
+  scroll-behavior: auto;
   -webkit-overflow-scrolling: touch;
   scrollbar-gutter: stable;
+}
+
+/* The page and backdrop stay still. Only the form scrolls above the keyboard. */
+body:has(.userOverlay) .main {
+  overflow-y: hidden !important;
+}
+.modalBackdrop.userOverlay {
+  overflow: hidden !important;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.userOverlay > .modal {
+  flex: 0 1 auto;
+  min-height: 0;
+  scroll-behavior: auto;
+}
+.userOverlay > .modal > * {
+  flex-shrink: 0;
+}
+.userOverlay .detailList dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 900px), (pointer: coarse) {
+  .shell:focus-within:has(.main input:focus) {
+    top: var(--visual-viewport-offset-top, 0px);
+    height: var(--visual-viewport-height, 100dvh);
+    bottom: auto;
+  }
+  .userOverlay .assetPickerMenu {
+    position: static;
+    margin-top: 6px;
+  }
+  .userOverlay .assetPickerOptions {
+    max-height: min(200px, calc(var(--visual-viewport-height, 100dvh) * 0.35));
+  }
+  .userOverlay .modalHead {
+    padding-block: 8px !important;
+  }
 }
